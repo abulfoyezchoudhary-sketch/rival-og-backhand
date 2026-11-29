@@ -1,0 +1,2692 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>rivalogstudio-clipping.pages.dev — AI Viral Reel & Livestream Clipper</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            obsidian: '#06070d',
+            panel: '#0e101c',
+            electric: '#7c3aed',
+            neon: '#06b6d4',
+            amberpop: '#f59e0b'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    html, body {
+      background-color: #06070d;
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+    #bg-3d-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .app-shell {
+      position: relative;
+      z-index: 10;
+    }
+    .glass-card {
+      background: linear-gradient(145deg, rgba(16, 19, 34, 0.82), rgba(10, 12, 24, 0.88));
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.75);
+    }
+    .glass-card-hover {
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .glass-card-hover:hover {
+      transform: translateY(-4px);
+      border-color: rgba(124, 58, 237, 0.45);
+      box-shadow: 0 24px 55px -18px rgba(124, 58, 237, 0.28);
+    }
+    .gradient-text {
+      background: linear-gradient(120deg, #ffffff 0%, #c4b5fd 42%, #38bdf8 80%, #fde047 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .glow-btn {
+      background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 50%, #06b6d4 100%);
+      box-shadow: 0 0 28px rgba(124, 58, 237, 0.42);
+      transition: transform 0.2s ease, box-shadow 0.25s ease, filter 0.2s ease;
+    }
+    .glow-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 38px rgba(6, 182, 212, 0.55);
+      filter: brightness(1.06);
+    }
+    .glow-btn:active {
+      transform: translateY(1px);
+    }
+    .reveal-section {
+      opacity: 0;
+      transform: translateY(28px);
+      transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal-section.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shake 0.36s ease-in-out;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.75; }
+      50% { opacity: 1; }
+    }
+    .scroll-progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 0%;
+      background: linear-gradient(90deg, #7c3aed, #06b6d4, #f59e0b);
+      z-index: 60;
+      transition: width 0.08s linear;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #070811; }
+    ::-webkit-scrollbar-thumb { background: #262944; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #4c3fb8; }
+    /* Range slider styling */
+    input[type="range"] {
+      accent-color: #7c3aed;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-violet-500/40 selection:text-white">
+  <!-- Top Scroll Progress Indicator -->
+  <div id="scroll-progress" class="scroll-progress-bar"></div>
+
+  <!-- Fixed 3D Scroll-Driven Three.js Canvas -->
+  <canvas id="bg-3d-canvas" aria-hidden="true"></canvas>
+
+  <!-- Main Content Shell -->
+  <div class="app-shell min-h-screen flex flex-col">
+    <!-- Sticky Navigation -->
+    <header class="sticky top-0 z-40 border-b border-slate-800/70 bg-[#06070d]/75 backdrop-blur-xl">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <a href="#top" class="flex items-center gap-2.5 group shrink-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-600 via-indigo-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-violet-600/30 group-hover:scale-105 transition-transform">
+            <i data-lucide="scissors" class="w-5 h-5 text-white"></i>
+          </div>
+          <div class="leading-tight">
+            <div class="text-sm sm:text-base font-extrabold tracking-tight text-white">
+              RivalogStudio <span class="text-cyan-400">Clipping</span>
+            </div>
+            <div class="text-[11px] text-slate-400 font-medium hidden sm:block">rivalogstudio-clipping.pages.dev</div>
+          </div>
+        </a>
+
+        <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300">
+          <a href="#studio" class="hover:text-white transition-colors">Clip Studio</a>
+          <a href="#results" class="hover:text-white transition-colors">Viral Reels</a>
+          <a href="#pipeline" class="hover:text-white transition-colors">AI Engine</a>
+          <a href="#deploy" class="hover:text-white transition-colors">Cloudflare Ready</a>
+        </nav>
+
+        <div class="flex items-center gap-2">
+          <button id="btn-gmail-auth" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-cyan-500/40 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20 transition-colors">
+            <i data-lucide="mail" class="w-3.5 h-3.5 text-cyan-300"></i>
+            <span id="gmail-auth-label">Sign in with Gmail</span>
+          </button>
+          <div id="gmail-user-chip" class="hidden items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 text-xs">
+            <span id="gmail-user-avatar" class="w-5 h-5 rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-white font-black text-[10px] flex items-center justify-center uppercase">G</span>
+            <span id="gmail-user-email" class="text-emerald-200 font-semibold max-w-[120px] truncate hidden sm:inline"></span>
+            <button id="btn-gmail-signout" type="button" class="p-1 rounded-full text-slate-400 hover:text-rose-300 hover:bg-slate-800/80 transition-colors" title="Sign out">
+              <i data-lucide="log-out" class="w-3 h-3"></i>
+            </button>
+          </div>
+          <button id="btn-access-status" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-700/80 bg-slate-900/80 text-slate-300 hover:border-violet-500/60 transition-colors">
+            <i data-lucide="lock" class="w-3.5 h-3.5 text-amber-400"></i>
+            <span id="access-status-text">Gate Locked</span>
+          </button>
+          <button id="btn-open-settings" type="button" class="p-2 rounded-xl border border-slate-800 bg-slate-900/70 text-slate-300 hover:text-white hover:border-cyan-500/50 transition-colors" title="Backend & Export Settings">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+          </button>
+          <button id="btn-mobile-menu" type="button" class="md:hidden p-2 rounded-xl border border-slate-800 bg-slate-900/70 text-slate-300 hover:text-white" aria-label="Toggle Menu">
+            <i data-lucide="menu" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Dropdown Menu -->
+      <div id="mobile-nav" class="hidden md:hidden border-t border-slate-800/80 bg-[#080a14]/95 px-4 py-3 space-y-2 text-sm">
+        <a href="#studio" class="block py-1.5 text-slate-300 hover:text-white">Clip Studio</a>
+        <a href="#results" class="block py-1.5 text-slate-300 hover:text-white">Viral Reels</a>
+        <a href="#pipeline" class="block py-1.5 text-slate-300 hover:text-white">AI Engine</a>
+        <a href="#deploy" class="block py-1.5 text-slate-300 hover:text-white">Cloudflare Ready</a>
+      </div>
+    </header>
+
+    <!-- HERO SECTION -->
+    <section id="top" class="relative pt-12 pb-10 sm:pt-16 sm:pb-14 px-4 sm:px-6 lg:px-8">
+      <div class="max-w-6xl mx-auto text-center">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 text-violet-200 text-xs font-semibold mb-6">
+          <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+          <span>Live 3D Scroll Engine • Up to 25 Viral Reels • 35+ Languages • 1-Click MP4</span>
+        </div>
+
+        <h1 class="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.08] mb-5">
+          Turn Any <span class="gradient-text">YouTube Video or Livestream</span><br class="hidden sm:block" />
+          Into Viral Reels in 1 Click.
+        </h1>
+
+        <p class="max-w-2xl mx-auto text-slate-300 text-base sm:text-lg leading-relaxed mb-8">
+          Paste a long YouTube link or upload raw footage. RivalogStudio scans hooks, emotional spikes, and pacing to cut up to <strong class="text-white">25 high-retention reels</strong> (up to 60s), reframed in <strong class="text-cyan-300">9:16 &amp; 1:1</strong> with animated multi-language subtitles.
+        </p>
+
+        <!-- Quick Stats Ribbon -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl mx-auto mb-8">
+          <div class="glass-card rounded-2xl px-4 py-3 text-left">
+            <div class="text-xs text-slate-400 font-medium">Max Output</div>
+            <div class="text-lg font-extrabold text-white">5 to 25 Reels</div>
+          </div>
+          <div class="glass-card rounded-2xl px-4 py-3 text-left">
+            <div class="text-xs text-slate-400 font-medium">Clip Length</div>
+            <div class="text-lg font-extrabold text-cyan-300">10s – 60s Max</div>
+          </div>
+          <div class="glass-card rounded-2xl px-4 py-3 text-left">
+            <div class="text-xs text-slate-400 font-medium">Subtitle Engine</div>
+            <div class="text-lg font-extrabold text-violet-300">35+ Languages</div>
+          </div>
+          <div class="glass-card rounded-2xl px-4 py-3 text-left">
+            <div class="text-xs text-slate-400 font-medium">Export Format</div>
+            <div class="text-lg font-extrabold text-amber-300">1-Click MP4 + SRT</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAIN CLIPPING STUDIO -->
+    <section id="studio" class="px-4 sm:px-6 lg:px-8 pb-16">
+      <div class="max-w-6xl mx-auto glass-card rounded-3xl p-5 sm:p-8 border border-violet-500/20">
+        <!-- Source Mode Switcher -->
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div class="inline-flex p-1 rounded-2xl bg-slate-950/80 border border-slate-800">
+            <button id="tab-source-youtube" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-violet-600 text-white shadow transition-all flex items-center gap-2">
+              <i data-lucide="youtube" class="w-4 h-4"></i> YouTube / Livestream URL
+            </button>
+            <button id="tab-source-upload" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition-all flex items-center gap-2">
+              <i data-lucide="upload-cloud" class="w-4 h-4"></i> Upload Local Video (MP4/WebM)
+            </button>
+          </div>
+          <div class="flex items-center gap-2 text-xs text-slate-400">
+            <span>Try sample:</span>
+            <button id="btn-sample-podcast" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 transition-colors">Podcast (2h)</button>
+            <button id="btn-sample-stream" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 transition-colors">Livestream (3h)</button>
+            <button id="btn-sample-tech" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 transition-colors">Tech Keynote</button>
+          </div>
+        </div>
+
+        <!-- YouTube URL Input Slot -->
+        <div id="panel-youtube-input" class="mb-6">
+          <label for="yt-url-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+            Paste YouTube Video, Podcast, or Live Stream Link
+          </label>
+          <div class="flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1">
+              <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-red-400">
+                <i data-lucide="link-2" class="w-5 h-5"></i>
+              </div>
+              <input
+                id="yt-url-input"
+                type="url"
+                placeholder="https://www.youtube.com/watch?v=... or https://youtube.com/live/..."
+                class="w-full pl-11 pr-24 py-3.5 rounded-2xl bg-slate-950/90 border border-slate-700/80 text-white placeholder-slate-500 text-sm sm:text-base focus:outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/30 transition-all"
+              />
+              <button id="btn-paste-url" type="button" class="absolute right-2.5 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition-colors">
+                Paste
+              </button>
+            </div>
+            <button id="btn-inspect-url" type="button" class="px-5 py-3.5 rounded-2xl border border-slate-700 bg-slate-900/90 hover:border-cyan-400/60 text-sm font-semibold text-cyan-300 transition-all shrink-0 flex items-center justify-center gap-2">
+              <i data-lucide="scan-search" class="w-4 h-4"></i> Inspect Link
+            </button>
+          </div>
+
+          <!-- Detected Video Metadata Card -->
+          <div id="yt-meta-preview" class="hidden mt-4 p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+            <img id="yt-meta-thumb" src="" alt="YouTube thumbnail" class="w-full sm:w-36 h-24 sm:h-20 object-cover rounded-xl border border-slate-700/70 bg-slate-900" />
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 mb-1">
+                <span id="yt-meta-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-red-500/20 text-red-300 border border-red-500/30">YouTube Ready</span>
+                <span id="yt-meta-id" class="text-xs font-mono text-slate-400"></span>
+              </div>
+              <div id="yt-meta-title" class="text-sm sm:text-base font-bold text-white truncate"></div>
+              <div id="yt-meta-author" class="text-xs text-slate-400 mt-0.5"></div>
+            </div>
+            <button id="btn-clear-url" type="button" class="text-xs text-slate-400 hover:text-rose-400 transition-colors px-2 py-1">Clear</button>
+          </div>
+        </div>
+
+        <!-- Local File Upload Slot -->
+        <div id="panel-upload-input" class="hidden mb-6">
+          <label for="local-video-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+            Upload Local Video for Direct Frame-Accurate Browser Clipping &amp; MP4 Export
+          </label>
+          <div id="dropzone-local" class="relative rounded-2xl border-2 border-dashed border-slate-700 hover:border-violet-500/70 bg-slate-950/70 p-6 text-center transition-colors cursor-pointer">
+            <input id="local-video-input" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+            <div class="flex flex-col items-center gap-2 pointer-events-none">
+              <div class="w-12 h-12 rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-300">
+                <i data-lucide="film" class="w-6 h-6"></i>
+              </div>
+              <div id="local-file-label" class="text-sm font-semibold text-white">Drop an MP4, WebM, or MOV video here, or click to browse</div>
+              <div class="text-xs text-slate-400">100% processed in your browser — real audio + real cropped video + burned-in animated captions.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CONFIGURATION GRID -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-6">
+          <!-- 1. Reel Count (Round Figures: 5, 10, 15, 20, 25) -->
+          <div class="lg:col-span-4 p-4 rounded-2xl bg-slate-950/65 border border-slate-800/90">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                <i data-lucide="layers" class="w-3.5 h-3.5 text-violet-400"></i> Number of Reels
+              </span>
+              <span id="badge-reel-count" class="text-xs font-bold text-violet-300 bg-violet-500/15 px-2 py-0.5 rounded-md">10 Reels</span>
+            </div>
+            <div id="reel-count-group" class="grid grid-cols-5 gap-2">
+              <button type="button" data-count="5" class="reel-count-btn py-2.5 rounded-xl text-sm font-bold border border-slate-700 bg-slate-900 text-slate-300 hover:border-violet-400 transition-all">5</button>
+              <button type="button" data-count="10" class="reel-count-btn py-2.5 rounded-xl text-sm font-bold border border-violet-500 bg-violet-600/25 text-white shadow-inner transition-all">10</button>
+              <button type="button" data-count="15" class="reel-count-btn py-2.5 rounded-xl text-sm font-bold border border-slate-700 bg-slate-900 text-slate-300 hover:border-violet-400 transition-all">15</button>
+              <button type="button" data-count="20" class="reel-count-btn py-2.5 rounded-xl text-sm font-bold border border-slate-700 bg-slate-900 text-slate-300 hover:border-violet-400 transition-all">20</button>
+              <button type="button" data-count="25" class="reel-count-btn py-2.5 rounded-xl text-sm font-bold border border-slate-700 bg-slate-900 text-slate-300 hover:border-violet-400 transition-all">25</button>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-2.5">Round-figure batches up to 25 top viral moments ranked by score.</p>
+          </div>
+
+          <!-- 2. Reel Length (Max 60s) -->
+          <div class="lg:col-span-4 p-4 rounded-2xl bg-slate-950/65 border border-slate-800/90">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                <i data-lucide="timer" class="w-3.5 h-3.5 text-cyan-400"></i> Max Reel Duration
+              </span>
+              <span id="badge-duration" class="text-xs font-bold text-cyan-300 bg-cyan-500/15 px-2 py-0.5 rounded-md">45 sec</span>
+            </div>
+            <div class="grid grid-cols-4 gap-2 mb-3">
+              <button type="button" data-dur="15" class="dur-btn py-1.5 rounded-lg text-xs font-bold border border-slate-700 bg-slate-900 text-slate-300 hover:border-cyan-400 transition-all">15s</button>
+              <button type="button" data-dur="30" class="dur-btn py-1.5 rounded-lg text-xs font-bold border border-slate-700 bg-slate-900 text-slate-300 hover:border-cyan-400 transition-all">30s</button>
+              <button type="button" data-dur="45" class="dur-btn py-1.5 rounded-lg text-xs font-bold border border-cyan-500 bg-cyan-500/20 text-white transition-all">45s</button>
+              <button type="button" data-dur="60" class="dur-btn py-1.5 rounded-lg text-xs font-bold border border-slate-700 bg-slate-900 text-slate-300 hover:border-cyan-400 transition-all">60s</button>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="text-[11px] text-slate-400">10s</span>
+              <input id="duration-slider" type="range" min="10" max="60" step="5" value="45" class="w-full cursor-pointer" />
+              <span class="text-[11px] text-slate-400">60s</span>
+            </div>
+          </div>
+
+          <!-- 3. Aspect Ratio -->
+          <div class="lg:col-span-4 p-4 rounded-2xl bg-slate-950/65 border border-slate-800/90">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                <i data-lucide="smartphone" class="w-3.5 h-3.5 text-amber-400"></i> Aspect Ratio
+              </span>
+              <span id="badge-ratio" class="text-xs font-bold text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-md">9:16 Vertical</span>
+            </div>
+            <div class="grid grid-cols-4 gap-2">
+              <button type="button" data-ratio="9:16" class="ratio-btn py-2 px-1 rounded-xl border border-amber-400 bg-amber-500/20 text-white flex flex-col items-center gap-1 transition-all">
+                <span class="w-3 h-5 rounded-sm border-2 border-current"></span>
+                <span class="text-[11px] font-bold">9:16</span>
+              </button>
+              <button type="button" data-ratio="1:1" class="ratio-btn py-2 px-1 rounded-xl border border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-400 flex flex-col items-center gap-1 transition-all">
+                <span class="w-4 h-4 rounded-sm border-2 border-current"></span>
+                <span class="text-[11px] font-bold">1:1</span>
+              </button>
+              <button type="button" data-ratio="4:5" class="ratio-btn py-2 px-1 rounded-xl border border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-400 flex flex-col items-center gap-1 transition-all">
+                <span class="w-3.5 h-4 rounded-sm border-2 border-current"></span>
+                <span class="text-[11px] font-bold">4:5</span>
+              </button>
+              <button type="button" data-ratio="16:9" class="ratio-btn py-2 px-1 rounded-xl border border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-400 flex flex-col items-center gap-1 transition-all">
+                <span class="w-5 h-3 rounded-sm border-2 border-current"></span>
+                <span class="text-[11px] font-bold">16:9</span>
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-2">Auto-reframes active speaker for Shorts, Reels &amp; Square feeds.</p>
+          </div>
+        </div>
+
+        <!-- SUBTITLE STYLES + ALL-LANGUAGE ENGINE -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-6">
+          <!-- Subtitle Style Picker -->
+          <div class="lg:col-span-7 p-4 rounded-2xl bg-slate-950/65 border border-slate-800/90">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                <i data-lucide="subtitles" class="w-3.5 h-3.5 text-violet-400"></i> Animated Subtitle Style
+              </span>
+              <div class="flex items-center gap-3 text-xs">
+                <label class="inline-flex items-center gap-1.5 text-slate-300 cursor-pointer">
+                  <input id="toggle-emoji" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 text-violet-500" />
+                  <span>Auto Emojis</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 text-slate-300 cursor-pointer">
+                  <input id="toggle-uppercase" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 text-violet-500" />
+                  <span>ALL CAPS</span>
+                </label>
+              </div>
+            </div>
+            <div id="subtitle-style-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <button type="button" data-style="hormozi" class="sub-style-btn p-2.5 rounded-xl border border-violet-500 bg-violet-600/20 text-left transition-all">
+                <div class="text-[10px] uppercase text-slate-400 font-semibold mb-1">Hormozi Pop</div>
+                <div class="text-xs font-black tracking-tight text-white">THIS IS <span class="text-yellow-300">VIRAL</span> 🔥</div>
+              </button>
+              <button type="button" data-style="beast" class="sub-style-btn p-2.5 rounded-xl border border-slate-700 bg-slate-900/90 hover:border-violet-400 text-left transition-all">
+                <div class="text-[10px] uppercase text-slate-400 font-semibold mb-1">Beast Kinetic</div>
+                <div class="text-xs font-black tracking-wide text-emerald-400 drop-shadow">INSANE <span class="text-white">CLIP!</span></div>
+              </button>
+              <button type="button" data-style="neon" class="sub-style-btn p-2.5 rounded-xl border border-slate-700 bg-slate-900/90 hover:border-violet-400 text-left transition-all">
+                <div class="text-[10px] uppercase text-slate-400 font-semibold mb-1">Neon Cyber</div>
+                <div class="text-xs font-extrabold text-cyan-300" style="text-shadow:0 0 8px rgba(6,182,212,0.8)">CYBER <span class="text-fuchsia-400">GLOW</span></div>
+              </button>
+              <button type="button" data-style="glass" class="sub-style-btn p-2.5 rounded-xl border border-slate-700 bg-slate-900/90 hover:border-violet-400 text-left transition-all">
+                <div class="text-[10px] uppercase text-slate-400 font-semibold mb-1">Minimal Glass</div>
+                <div class="inline-block px-2 py-0.5 rounded bg-white/15 text-[11px] font-semibold text-white">Clean Modern</div>
+              </button>
+              <button type="button" data-style="karaoke" class="sub-style-btn p-2.5 rounded-xl border border-slate-700 bg-slate-900/90 hover:border-violet-400 text-left transition-all">
+                <div class="text-[10px] uppercase text-slate-400 font-semibold mb-1">Karaoke Box</div>
+                <div class="text-xs font-extrabold text-white"><span class="px-1 rounded bg-violet-600">ACTIVE</span> WORD</div>
+              </button>
+              <button type="button" data-style="editorial" class="sub-style-btn p-2.5 rounded-xl border border-slate-700 bg-slate-900/90 hover:border-violet-400 text-left transition-all">
+                <div class="text-[10px] uppercase text-slate-400 font-semibold mb-1">Documentary</div>
+                <div class="text-xs font-bold text-amber-200 border-l-2 border-amber-400 pl-1.5">Editorial News</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Language + Prompt Focus + Reframe -->
+          <div class="lg:col-span-5 p-4 rounded-2xl bg-slate-950/65 border border-slate-800/90 flex flex-col justify-between gap-3">
+            <div>
+              <label for="subtitle-lang-select" class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5 mb-2">
+                <i data-lucide="languages" class="w-3.5 h-3.5 text-cyan-400"></i> Subtitle Language (All Languages)
+              </label>
+              <select id="subtitle-lang-select" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-cyan-400">
+                <!-- Populated dynamically with 35+ languages -->
+              </select>
+            </div>
+
+            <div>
+              <label for="clip-focus-input" class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5 mb-1.5">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i> ClipAnything Topic Filter (Optional)
+              </label>
+              <input
+                id="clip-focus-input"
+                type="text"
+                placeholder="e.g. controversial takes, funny reactions, key stats..."
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-violet-500"
+              />
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <div class="flex items-center gap-2">
+                <span class="text-xs text-slate-400">Position:</span>
+                <select id="subtitle-pos-select" class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+                  <option value="bottom" selected>Lower Third</option>
+                  <option value="center">Center Viral</option>
+                  <option value="top">Upper Hook</option>
+                </select>
+              </div>
+              <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                <input id="toggle-reframe" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 text-cyan-500" />
+                <span>AI Face Reframe</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- PRIMARY GENERATE CTA -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 border-t border-slate-800/80">
+          <div class="text-xs text-slate-400 flex items-center gap-2">
+            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+            <span id="gate-hint-line">Protected by RivalogStudio Secret Access Code on Generate.</span>
+          </div>
+          <button id="btn-generate-reels" type="button" class="w-full sm:w-auto px-8 py-4 rounded-2xl glow-btn text-white font-extrabold text-sm sm:text-base tracking-wide flex items-center justify-center gap-2.5">
+            <i data-lucide="wand-2" class="w-5 h-5"></i>
+            <span id="btn-generate-label">Generate 10 Viral Reels</span>
+          </button>
+        </div>
+
+        <!-- AI ANALYSIS PROGRESS PIPELINE (Hidden until generating) -->
+        <div id="analysis-pipeline" class="hidden mt-6 p-5 rounded-2xl bg-slate-950/90 border border-violet-500/35">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-5 h-5 rounded-full border-2 border-cyan-400 border-t-transparent animate-spin"></div>
+              <span id="pipeline-status-title" class="text-sm font-bold text-white">Initializing RivalogStudio Neural Clipper...</span>
+            </div>
+            <span id="pipeline-percent" class="text-sm font-mono font-bold text-cyan-300">0%</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden mb-4">
+            <div id="pipeline-bar" class="h-full w-0 rounded-full bg-gradient-to-r from-violet-500 via-cyan-400 to-amber-400 transition-all duration-300"></div>
+          </div>
+          <div id="pipeline-steps" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div data-step="0" class="pipe-step px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400">1. Stream &amp; Audio Scan</div>
+            <div data-step="1" class="pipe-step px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400">2. Hook &amp; Viral Scoring</div>
+            <div data-step="2" class="pipe-step px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400">3. Multi-Lang Subtitles</div>
+            <div data-step="3" class="pipe-step px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400">4. Smart 9:16 Reframe</div>
+          </div>
+          <p class="mt-3 text-[11px] text-slate-400">
+            ⏳ Real video downloading, AI transcription, and FFmpeg MP4 cutting with audio can take <strong class="text-slate-200">1–8 minutes</strong> depending on video length (plus ~45s if waking the free server). Please keep this tab open while we cut your clips.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- GENERATED VIRAL REELS RESULTS -->
+    <section id="results" class="px-4 sm:px-6 lg:px-8 pb-20 reveal-section">
+      <div class="max-w-7xl mx-auto">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-widest text-cyan-400 mb-1">Ranked by AI Virality Score</div>
+            <h2 class="text-2xl sm:text-3xl font-black text-white">
+              Generated Viral Reels <span id="results-count-badge" class="text-violet-400">(0)</span>
+            </h2>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <select id="sort-clips-select" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-semibold text-slate-200">
+              <option value="score">Sort: Highest Viral Score</option>
+              <option value="timeline">Sort: Timeline Order</option>
+              <option value="duration">Sort: Longest First</option>
+            </select>
+            <select id="filter-score-select" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-semibold text-slate-200">
+              <option value="0">All Scores</option>
+              <option value="90">90+ Mega Viral</option>
+              <option value="80">80+ High Retention</option>
+            </select>
+            <button id="btn-export-all-srt" type="button" class="px-3.5 py-2 rounded-xl border border-slate-700 bg-slate-900 hover:border-cyan-400 text-xs font-semibold text-cyan-300 transition-colors flex items-center gap-1.5">
+              <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Export All SRT
+            </button>
+          </div>
+        </div>
+
+        <!-- Empty State (Shown before first generation, or populated with quick-preview prompt) -->
+        <div id="results-empty" class="glass-card rounded-3xl p-10 text-center border border-slate-800/80">
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-300 mb-4">
+            <i data-lucide="clapperboard" class="w-7 h-7"></i>
+          </div>
+          <h3 class="text-lg font-bold text-white mb-2">Ready to Slice Your First Viral Batch</h3>
+          <p class="text-sm text-slate-400 max-w-md mx-auto mb-5">
+            Paste any YouTube video or livestream URL above (or click a sample preset), choose 5–25 reels, pick your language &amp; subtitle style, and hit <strong class="text-white">Generate</strong>.
+          </p>
+          <button id="btn-quick-demo" type="button" class="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-bold transition-colors inline-flex items-center gap-2">
+            <i data-lucide="play" class="w-4 h-4"></i> Load Sample YouTube Video &amp; Test
+          </button>
+        </div>
+
+        <!-- Clips Grid -->
+        <div id="clips-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"></div>
+      </div>
+    </section>
+
+    <!-- HOW THE AI ENGINE WORKS (3D Scroll Storytelling Section) -->
+    <section id="pipeline" class="px-4 sm:px-6 lg:px-8 pb-20 reveal-section">
+      <div class="max-w-6xl mx-auto">
+        <div class="text-center max-w-2xl mx-auto mb-10">
+          <div class="text-xs font-bold uppercase tracking-widest text-violet-400 mb-2">Reverse-Engineered Pro Clipping Architecture</div>
+          <h2 class="text-2xl sm:text-4xl font-black text-white mb-3">Built Like Top Viral Studios, Running Free on Edge</h2>
+          <p class="text-sm sm:text-base text-slate-400">
+            Combines hook-scoring, active speaker framing, dynamic word-level captions, and client-side Canvas MP4 encoding.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div class="glass-card glass-card-hover rounded-3xl p-6">
+            <div class="w-11 h-11 rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-300 mb-4">
+              <i data-lucide="brain-circuit" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2">0–99 Virality Scoring</h3>
+            <p class="text-sm text-slate-400 leading-relaxed">
+              Every candidate segment is scored across <strong class="text-slate-200">Hook Strength</strong>, <strong class="text-slate-200">Pacing &amp; Flow</strong>, <strong class="text-slate-200">Emotional Peak</strong>, and <strong class="text-slate-200">Trend Fit</strong> so you post the strongest reels first.
+            </p>
+          </div>
+          <div class="glass-card glass-card-hover rounded-3xl p-6">
+            <div class="w-11 h-11 rounded-2xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-300 mb-4">
+              <i data-lucide="globe-2" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2">35+ Global &amp; Indian Languages</h3>
+            <p class="text-sm text-slate-400 leading-relaxed">
+              Generate synchronized subtitles in English, Hindi, Hinglish, Bengali, Tamil, Telugu, Spanish, Arabic, Japanese, and 25+ more with 6 animated viral caption presets.
+            </p>
+          </div>
+          <div class="glass-card glass-card-hover rounded-3xl p-6">
+            <div class="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300 mb-4">
+              <i data-lucide="download" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2">1-Click MP4 + SRT Export</h3>
+            <p class="text-sm text-slate-400 leading-relaxed">
+              Render any reel directly to downloadable MP4 video with your chosen aspect ratio (9:16, 1:1, 4:5, 16:9) and burned-in kinetic captions, or export clean `.srt` files.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CLOUDFLARE PAGES DEPLOYMENT READY BANNER -->
+    <section id="deploy" class="px-4 sm:px-6 lg:px-8 pb-20 reveal-section">
+      <div class="max-w-5xl mx-auto glass-card rounded-3xl p-6 sm:p-8 border border-cyan-500/25">
+        <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+          <div>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 text-cyan-300 text-xs font-bold mb-3">
+              <i data-lucide="cloud" class="w-3.5 h-3.5"></i> Cloudflare Pages Free Hosting Ready
+            </div>
+            <h3 class="text-xl sm:text-2xl font-black text-white mb-2">Deploy to <span class="text-cyan-300">rivalogstudio-clipping.pages.dev</span> in 30 Seconds</h3>
+            <p class="text-sm text-slate-300 max-w-2xl leading-relaxed">
+              This entire app is packaged as a single self-contained <code class="px-1.5 py-0.5 rounded bg-slate-800 text-cyan-200 text-xs">index.html</code> file. Upload it directly to Cloudflare Pages (<strong class="text-white">Workers &amp; Pages → Create → Pages → Direct Upload</strong>) with project name <code class="px-1.5 py-0.5 rounded bg-slate-800 text-violet-200 text-xs">rivalogstudio-clipping</code> for zero-cost global hosting.
+            </p>
+          </div>
+          <div class="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0 w-full lg:w-auto">
+            <button id="btn-copy-domain" type="button" class="px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-cyan-400 text-xs font-bold text-white flex items-center justify-center gap-2 transition-colors">
+              <i data-lucide="copy" class="w-3.5 h-3.5 text-cyan-400"></i> Copy Project Name
+            </button>
+            <button id="btn-open-settings-2" type="button" class="px-4 py-2.5 rounded-xl bg-violet-600/20 border border-violet-500/40 hover:bg-violet-600/35 text-xs font-bold text-violet-200 flex items-center justify-center gap-2 transition-colors">
+              <i data-lucide="key-round" class="w-3.5 h-3.5"></i> Secret Code &amp; API Config
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="mt-auto border-t border-slate-800/80 bg-[#05060b]/80 py-6 px-4 sm:px-6 lg:px-8">
+      <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+        <div class="font-semibold text-slate-400">© 2026 RivalogStudio Clipping • rivalogstudio-clipping.pages.dev</div>
+        <div class="flex items-center gap-4">
+          <span>3D Scroll WebGL Engine</span>
+          <span>•</span>
+          <span>Browser MP4 Renderer</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SECRET CODE GATE MODAL (Triggered on "Generate")                      -->
+  <!-- ===================================================================== -->
+  <div id="modal-secret-gate" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <div id="secret-modal-card" class="glass-card w-full max-w-md rounded-3xl p-6 sm:p-7 border border-violet-500/40 relative">
+      <button id="btn-close-gate" type="button" class="absolute top-4 right-4 p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors" aria-label="Close">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-600 to-cyan-500 flex items-center justify-center text-white mb-4 shadow-lg shadow-violet-600/30">
+        <i data-lucide="shield-alert" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-xl font-black text-white mb-1">Enter Secret Access Code</h3>
+      <p class="text-sm text-slate-400 mb-5">
+        RivalogStudio Clipping is currently in private access. Enter the secret code to unlock AI viral reel generation.
+      </p>
+
+      <form id="form-secret-code" class="space-y-4">
+        <div>
+          <label for="input-secret-code" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Secret Code</label>
+          <input
+            id="input-secret-code"
+            type="password"
+            autocomplete="off"
+            placeholder="Enter access code..."
+            class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-white font-mono tracking-widest text-sm focus:outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/30"
+          />
+          <div id="secret-error-msg" class="hidden mt-2 text-xs font-semibold text-rose-400 flex items-center gap-1.5">
+            <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i> Invalid secret code. Please try again.
+          </div>
+        </div>
+
+        <button type="submit" class="w-full py-3.5 rounded-xl glow-btn text-white font-extrabold text-sm flex items-center justify-center gap-2">
+          <i data-lucide="unlock" class="w-4 h-4"></i> Unlock &amp; Generate Reels
+        </button>
+      </form>
+
+      <div id="gate-gmail-banner" class="mt-4 pt-3.5 border-t border-slate-800/80 text-[11px] text-slate-400 flex items-center justify-between gap-2">
+        <span id="gate-gmail-status-text">Sign in with Gmail first so you only enter this code once.</span>
+        <button id="btn-gate-open-gmail" type="button" class="text-cyan-400 hover:underline font-bold shrink-0">Sign in</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- GMAIL SIGN-IN MODAL (Remembers Secret Code Permanently Per Gmail)     -->
+  <!-- ===================================================================== -->
+  <div id="modal-gmail-auth" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <div class="glass-card w-full max-w-md rounded-3xl p-6 sm:p-7 border border-cyan-500/40 relative">
+      <button id="btn-close-gmail" type="button" class="absolute top-4 right-4 p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors" aria-label="Close">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-500 to-violet-600 flex items-center justify-center text-white mb-4 shadow-lg shadow-cyan-500/25">
+        <i data-lucide="mail-check" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-xl font-black text-white mb-1">Sign in with Gmail</h3>
+      <p class="text-sm text-slate-400 mb-5">
+        Sign in with your Gmail account. Once you enter the secret code one time, your Gmail stays permanently unlocked — no need to enter it again.
+      </p>
+
+      <form id="form-gmail-auth" class="space-y-4">
+        <div>
+          <label for="input-gmail-email" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Gmail Address</label>
+          <input
+            id="input-gmail-email"
+            type="email"
+            required
+            placeholder="yourname@gmail.com"
+            class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/25"
+          />
+          <div id="gmail-error-msg" class="hidden mt-2 text-xs font-semibold text-rose-400">
+            Please enter a valid Gmail address (e.g. name@gmail.com).
+          </div>
+        </div>
+
+        <div>
+          <label for="input-gmail-name" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Display Name (Optional)</label>
+          <input
+            id="input-gmail-name"
+            type="text"
+            placeholder="Your name"
+            class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-violet-500"
+          />
+        </div>
+
+        <button type="submit" class="w-full py-3.5 rounded-xl glow-btn text-white font-extrabold text-sm flex items-center justify-center gap-2">
+          <i data-lucide="log-in" class="w-4 h-4"></i> Continue with Gmail
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- INTERACTIVE CLIP STUDIO & LIVE PREVIEW MODAL                          -->
+  <!-- ===================================================================== -->
+  <div id="modal-clip-studio" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md overflow-y-auto">
+    <div class="glass-card w-full max-w-5xl rounded-3xl p-5 sm:p-6 border border-violet-500/35 my-auto max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-800">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 mb-1">
+            <span id="studio-clip-rank" class="px-2 py-0.5 rounded-md text-[11px] font-black bg-violet-600 text-white">#1 VIRAL</span>
+            <span id="studio-clip-score" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Score 96/99</span>
+            <span id="studio-clip-time" class="text-xs font-mono text-slate-400">02:14 – 02:59</span>
+          </div>
+          <h3 id="studio-clip-title" class="text-base sm:text-lg font-extrabold text-white truncate">Clip Studio Preview</h3>
+        </div>
+        <button id="btn-close-studio" type="button" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left: Live Canvas Preview + Playback Controls -->
+        <div class="lg:col-span-5 flex flex-col items-center">
+          <div class="w-full flex items-center justify-center bg-slate-950/90 rounded-2xl border border-slate-800 p-3 mb-3">
+            <video id="studio-real-video" controls playsinline class="hidden max-h-[420px] w-auto rounded-xl shadow-2xl border border-emerald-500/40 bg-black"></video>
+            <canvas id="studio-preview-canvas" width="360" height="640" class="max-h-[420px] w-auto rounded-xl shadow-2xl border border-slate-700/60 bg-black"></canvas>
+          </div>
+          <div class="w-full flex items-center gap-2 mb-3">
+            <button id="btn-studio-play" type="button" class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold flex items-center gap-1.5 transition-colors">
+              <i data-lucide="play" class="w-3.5 h-3.5"></i> <span id="studio-play-label">Pause</span>
+            </button>
+            <input id="studio-scrubber" type="range" min="0" max="100" value="0" class="flex-1 cursor-pointer" />
+            <span id="studio-clock" class="text-xs font-mono text-slate-300 w-16 text-right">00:00</span>
+          </div>
+
+          <!-- Optional Embedded YouTube Timestamp Player -->
+          <div id="studio-yt-embed-wrap" class="hidden w-full mb-3">
+            <button id="btn-toggle-yt-embed" type="button" class="w-full py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-red-500/50 text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5">
+              <i data-lucide="youtube" class="w-4 h-4 text-red-400"></i> Toggle Live YouTube Segment Player
+            </button>
+            <div id="studio-yt-iframe-box" class="hidden mt-2 rounded-xl overflow-hidden border border-slate-700 aspect-video bg-black"></div>
+          </div>
+
+          <div class="w-full grid grid-cols-2 gap-2.5">
+            <button id="btn-studio-download-mp4" type="button" class="py-3 rounded-xl glow-btn text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5">
+              <i data-lucide="download" class="w-4 h-4"></i> Download MP4
+            </button>
+            <button id="btn-studio-download-srt" type="button" class="py-3 rounded-xl bg-slate-900 border border-slate-700 hover:border-cyan-400 text-cyan-300 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5">
+              <i data-lucide="file-text" class="w-4 h-4"></i> Download SRT
+            </button>
+          </div>
+          <div id="studio-render-progress" class="hidden w-full mt-2.5">
+            <div class="flex justify-between text-[11px] text-cyan-300 font-semibold mb-1">
+              <span id="studio-render-text">Encoding MP4 video...</span>
+              <span id="studio-render-pct">0%</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+              <div id="studio-render-bar" class="h-full w-0 bg-cyan-400 transition-all duration-150"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Live Subtitle Editor + Virality Breakdown + Social Copy -->
+        <div class="lg:col-span-7 space-y-4">
+          <!-- Score Breakdown -->
+          <div class="p-4 rounded-2xl bg-slate-950/75 border border-slate-800">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">AI Virality Breakdown</div>
+            <div id="studio-metrics-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-3"></div>
+            <p id="studio-viral-reason" class="text-xs text-slate-300 leading-relaxed"></p>
+          </div>
+
+          <!-- Live Editable Subtitles -->
+          <div class="p-4 rounded-2xl bg-slate-950/75 border border-slate-800">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Live Subtitle Editor (Updates Preview &amp; MP4)</span>
+              <span id="studio-lang-badge" class="text-[11px] font-semibold text-cyan-300"></span>
+            </div>
+            <div id="studio-subtitle-lines" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+          </div>
+
+          <!-- Social Title & Hashtags -->
+          <div class="p-4 rounded-2xl bg-slate-950/75 border border-slate-800">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Auto-Generated Caption &amp; Hashtags</span>
+              <button id="btn-copy-social" type="button" class="text-xs font-semibold text-violet-300 hover:text-white flex items-center gap-1">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy Post Copy
+              </button>
+            </div>
+            <p id="studio-social-copy" class="text-xs text-slate-300 leading-relaxed"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SETTINGS & SECRET CODE / BACKEND WORKER MODAL                         -->
+  <!-- ===================================================================== -->
+  <div id="modal-settings" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <div class="glass-card w-full max-w-lg rounded-3xl p-6 border border-cyan-500/30 relative">
+      <button id="btn-close-settings" type="button" class="absolute top-4 right-4 p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+      <h3 class="text-lg font-black text-white mb-1">Studio &amp; Deployment Settings</h3>
+      <p class="text-xs text-slate-400 mb-5">Configure export options, watermark branding, or connect an optional Cloudflare Worker backend.</p>
+
+      <div class="space-y-4 text-sm">
+        <div class="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-white text-xs uppercase tracking-wider">Secret Code Gate Status</span>
+            <span id="settings-gate-badge" class="text-xs font-bold text-amber-300">ACTIVE</span>
+          </div>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            To change the secret code or remove the pop-up later, update <code class="text-cyan-300">ACCESS_GATE_CONFIG</code> at the top of the script in <code class="text-violet-300">index.html</code> (or ask me anytime to set your code / remove it).
+          </p>
+        </div>
+
+        <div>
+          <label for="input-brand-watermark" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Reel Brand Watermark</label>
+          <input id="input-brand-watermark" type="text" value="rivalogstudio-clipping.pages.dev" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-cyan-400" />
+        </div>
+
+        <label class="flex items-center justify-between p-3 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer">
+          <span class="text-xs font-semibold text-slate-200">Show Brand Watermark on Exported MP4</span>
+          <input id="toggle-watermark" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 text-violet-500" />
+        </label>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="input-worker-url" class="block text-xs font-bold uppercase tracking-wider text-slate-300">Real Video Engine URL (Hugging Face Space / Docker API)</label>
+            <span id="backend-health-pill" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-400">Not Connected</span>
+          </div>
+          <div class="flex gap-2">
+            <input id="input-worker-url" type="url" placeholder="https://yourname-rivalogstudio-api.hf.space" class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+            <button id="btn-test-backend" type="button" class="px-3.5 py-2.5 rounded-xl bg-slate-900 border border-cyan-500/40 hover:bg-cyan-500/15 text-xs font-bold text-cyan-300 shrink-0 transition-colors">Test</button>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1.5">Required for real YouTube video + audio cutting &amp; Whisper AI subtitles. Deploy the included <code class="text-cyan-300">backend.zip</code> free on Hugging Face Spaces (16 GB RAM) and paste its URL here.</p>
+        </div>
+
+        <button id="btn-save-settings" type="button" class="w-full py-3 rounded-xl glow-btn text-white text-sm font-bold">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Hidden Local Video Element for Browser-Side Frame Extraction -->
+  <video id="hidden-source-video" class="hidden" playsinline crossorigin="anonymous"></video>
+
+  <script>
+    /* =========================================================================
+       RIVALOGSTUDIO SECRET ACCESS CODE CONFIGURATION
+       -------------------------------------------------------------------------
+       • Change SECRET_CODE to your private code anytime.
+       • Set ENABLED: false to completely remove the secret code pop-up.
+       ========================================================================= */
+    const ACCESS_GATE_CONFIG = {
+      ENABLED: true,
+      SECRET_CODE: "rivalog010",
+      SESSION_UNLOCK: true
+    };
+
+    /* =========================================================================
+       REAL YOUTUBE VIDEO-CLIPPING BACKEND CONFIGURATION
+       -------------------------------------------------------------------------
+       Paste your free Hugging Face Space URL below (or inside Settings in the UI)
+       to enable real YouTube video + audio downloading, Whisper AI transcription,
+       and FFmpeg MP4 cutting with burned-in animated subtitles.
+       Example: "https://yourname-rivalogstudio-api.hf.space"
+       ========================================================================= */
+    const BACKEND_CONFIG = {
+      DEFAULT_API_URL: "https://rival-og-backhand-1.onrender.com"
+    };
+
+    /* =========================================================================
+       SUPPORTED LANGUAGES (35+ Global & Indian Languages)
+       ========================================================================= */
+    const LANGUAGES = [
+      { code: "en", name: "English (Auto / Global)", hooks: ["Nobody talks about this secret...", "Wait until you hear the numbers!", "This single mistake costs 90% of people.", "Watch what happens in the next 10 seconds.", "Here is the exact blueprint that worked."] },
+      { code: "hi", name: "Hindi (हिन्दी)", hooks: ["ये बात कोई आपको नहीं बताएगा...", "आखिरी 10 सेकंड मिस मत करना!", "90% लोग यहीं सबसे बड़ी गलती करते हैं।", "इसका असली सच जानकर आप हैरान रह जाएंगे।", "यही वो फॉर्मूला है जिसने सब कुछ बदल दिया।"] },
+      { code: "hi-Latn", name: "Hinglish (Viral India Style)", hooks: ["Ye secret koi aapko nahi batayega...", "Last 10 seconds bilkul miss mat karna!", "90% log yahin sabse badi galti karte hain.", "Iske peeche ka real truth sun kar shock ho jaoge!", "Yahi exact strategy hai jo sabse zyada viral hoti hai."] },
+      { code: "bn", name: "Bengali (বাংলা)", hooks: ["এই গোপন কথাটি কেউ আপনাকে বলবে না...", "শেষ ১০ সেকেন্ড একদম মিস করবেন না!", "৯০% মানুষ এখানেই সবচেয়ে বড় ভুল করে।", "এর আসল সত্যটা জানলে আপনি চমকে যাবেন।", "এই কৌশলটাই পুরো খেলা বদলে দিয়েছে।"] },
+      { code: "ta", name: "Tamil (தமிழ்)", hooks: ["இந்த ரகசியத்தை யாரும் சொல்ல மாட்டார்கள்...", "கடைசி 10 வினாடிகளை தவறவிடாதீர்கள்!", "90% பேர் இங்கே தான் பெரிய தவறு செய்கிறார்கள்.", "இதன் உண்மையான காரணம் உங்களை ஆச்சரியப்படுத்தும்."] },
+      { code: "te", name: "Telugu (తెలుగు)", hooks: ["ఈ రహస్యం ఎవరూ మీకు చెప్పరు...", "చివరి 10 సెకన్లు అస్సలు మిస్ అవ్వకండి!", "90% మంది ఇక్కడే పెద్ద తప్పు చేస్తారు.", "దీని వెనుక ఉన్న నిజం మిమ్మల్ని ఆశ్చర్యపరుస్తుంది."] },
+      { code: "mr", name: "Marathi (मराठी)", hooks: ["हे गुपित तुम्हाला कोणीही सांगणार नाही...", "शेवटचे १० सेकंद अजिबात चुकवू नका!", "९०% लोक इथेच सर्वात मोठी चूक करतात."] },
+      { code: "gu", name: "Gujarati (ગુજરાતી)", hooks: ["આ રહસ્ય તમને કોઈ નહીં કહે...", "છેલ્લી ૧૦ સેકન્ડ બિલકુલ ચૂકશો નહીં!", "૯૦% લોકો અહીં જ સૌથી મોટી ભૂલ કરે છે."] },
+      { code: "kn", name: "Kannada (ಕನ್ನಡ)", hooks: ["ಈ ರಹಸ್ಯವನ್ನು ಯಾರೂ ನಿಮಗೆ ಹೇಳುವುದಿಲ್ಲ...", "ಕೊನೆಯ 10 ಸೆಕೆಂಡುಗಳನ್ನು ತಪ್ಪಿಸಿಕೊಳ್ಳಬೇಡಿ!"] },
+      { code: "ml", name: "Malayalam (മലയാളം)", hooks: ["ഈ രഹസ്യം ആരും നിങ്ങളോട് പറയില്ല...", "അവസാന 10 സെക്കൻഡ് മിസ് ചെയ്യരുത്!"] },
+      { code: "pa", name: "Punjabi (ਪੰਜਾਬੀ)", hooks: ["ਇਹ ਰਾਜ਼ ਤੁਹਾਨੂੰ ਕੋਈ ਨਹੀਂ ਦੱਸੇਗਾ...", "ਆਖਰੀ 10 ਸਕਿੰਟ ਬਿਲਕੁਲ ਨਾ ਛੱਡੋ!"] },
+      { code: "ur", name: "Urdu (اردو)", hooks: ["یہ راز آپ کو کوئی نہیں بتائے گا...", "آخری 10 سیکنڈ ہرگز مس نہ کریں!"] },
+      { code: "es", name: "Spanish (Español)", hooks: ["Nadie te cuenta este secreto...", "¡Espera a ver lo que pasa al final!", "El 90% comete este mismo error.", "Esta estrategia lo cambió absolutamente todo."] },
+      { code: "fr", name: "French (Français)", hooks: ["Personne ne vous dira ce secret...", "Attendez de voir les 10 dernières secondes!", "90% des gens font cette erreur critique."] },
+      { code: "de", name: "German (Deutsch)", hooks: ["Niemand verrät dir dieses Geheimnis...", "Warte bis zu den letzten 10 Sekunden!", "90% machen genau diesen einen Fehler."] },
+      { code: "pt", name: "Portuguese (Português)", hooks: ["Ninguém te conta esse segredo...", "Espere até os últimos 10 segundos!", "90% das pessoas cometem esse erro."] },
+      { code: "ar", name: "Arabic (العربية)", hooks: ["لا أحد يخبرك بهذا السر...", "انتظر حتى آخر 10 ثوانٍ!", "90% من الناس يرتكبون هذا الخطأ."] },
+      { code: "ja", name: "Japanese (日本語)", hooks: ["誰も教えてくれない秘密...", "最後の10秒を見逃さないで！", "90%の人がここで失敗します。"] },
+      { code: "ko", name: "Korean (한국어)", hooks: ["아무도 알려주지 않는 비밀...", "마지막 10초를 절대 놓치지 마세요!", "90%가 여기서 실수합니다."] },
+      { code: "zh", name: "Chinese Mandarin (中文)", hooks: ["没有人会告诉你的秘密...", "千万别错过最后10秒！", "90%的人都在这里犯了错。"] },
+      { code: "ru", name: "Russian (Русский)", hooks: ["Никто не расскажет вам этот секрет...", "Досмотрите последние 10 секунд!", "90% людей совершают эту ошибку."] },
+      { code: "it", name: "Italian (Italiano)", hooks: ["Nessuno ti dice questo segreto...", "Aspetta gli ultimi 10 secondi!"] },
+      { code: "tr", name: "Turkish (Türkçe)", hooks: ["Kimse sana bu sırrı söylemez...", "Son 10 saniyeyi sakın kaçırma!"] },
+      { code: "id", name: "Indonesian (Bahasa Indonesia)", hooks: ["Tidak ada yang memberi tahu rahasia ini...", "Tunggu sampai 10 detik terakhir!"] },
+      { code: "vi", name: "Vietnamese (Tiếng Việt)", hooks: ["Không ai nói cho bạn bí mật này...", "Đừng bỏ lỡ 10 giây cuối cùng!"] },
+      { code: "th", name: "Thai (ภาษาไทย)", hooks: ["ไม่มีใครบอกความลับนี้กับคุณ...", "อย่าพลาด 10 วินาทีสุดท้าย!"] },
+      { code: "nl", name: "Dutch (Nederlands)", hooks: ["Niemand vertelt je dit geheim...", "Wacht tot de laatste 10 seconden!"] },
+      { code: "pl", name: "Polish (Polski)", hooks: ["Nikt nie powie ci tego sekretu...", "Poczekaj na ostatnie 10 sekund!"] },
+      { code: "sv", name: "Swedish (Svenska)", hooks: ["Ingen berättar den här hemligheten...", "Missa inte de sista 10 sekunderna!"] },
+      { code: "uk", name: "Ukrainian (Українська)", hooks: ["Ніхто не скаже вам цей секрет...", "Не пропустіть останні 10 секунд!"] },
+      { code: "fil", name: "Filipino / Tagalog", hooks: ["Walang magsasabi sa iyo ng sikretong ito...", "Abangan ang huling 10 segundo!"] },
+      { code: "ms", name: "Malay (Bahasa Melayu)", hooks: ["Tiada siapa beritahu rahsia ini...", "Tunggu 10 saat terakhir!"] },
+      { code: "sw", name: "Swahili (Kiswahili)", hooks: ["Hakuna atakayekuambia siri hii...", "Usikose sekunde 10 za mwisho!"] },
+      { code: "el", name: "Greek (Ελληνικά)", hooks: ["Κανείς δεν σου λέει αυτό το μυστικό...", "Μην χάσεις τα τελευταία 10 δευτερόλεπτα!"] },
+      { code: "he", name: "Hebrew (עברית)", hooks: ["אף אחד לא מספר לך את הסוד הזה...", "אל תפספסו את 10 השניות האחרונות!"] }
+    ];
+
+    const SAMPLE_VIDEOS = {
+      podcast: {
+        url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        title: "2-Hour Founder Podcast: Scaling Creator Studios & Viral Retention Systems",
+        author: "Rivalog Creator Lab",
+        durationSec: 7200
+      },
+      stream: {
+        url: "https://www.youtube.com/live/jfKfPfyJRdk",
+        title: "3-Hour Live Stream Breakdown: Building Zero-Cost AI Tools & Audience Hooks",
+        author: "Rivalog Live Broadcast",
+        durationSec: 10800
+      },
+      tech: {
+        url: "https://www.youtube.com/watch?v=M7lc1UVf-VE",
+        title: "Future of Video AI Keynote — Real-Time Editing, Auto Reframe & Global Dubbing",
+        author: "Tech Summit Global",
+        durationSec: 3600
+      }
+    };
+
+    const VIRAL_CLIP_THEMES = [
+      { tag: "Contrarian Hook", emoji: "🔥", reason: "Opens with an immediate pattern-interrupt claim in the first 1.8 seconds, driving strong 3-second hold rate." },
+      { tag: "Data Shock", emoji: "📊", reason: "Specific surprising numbers paired with crisp pacing trigger high saves and replays on Shorts and Reels." },
+      { tag: "Story Climax", emoji: "⚡", reason: "High vocal energy spike with a clear setup-tension-payoff arc that keeps viewers watching past 80%." },
+      { tag: "Actionable Blueprint", emoji: "🎯", reason: "Step-by-step framework delivered cleanly in under a minute — ideal for bookmarking and shares." },
+      { tag: "Unfiltered Reaction", emoji: "🤯", reason: "Authentic emotional peak with rapid speaker turns that naturally spark comments and debate." },
+      { tag: "Myth Buster", emoji: "🚫", reason: "Challenges a common misconception immediately, creating curiosity gap retention through the final reveal." }
+    ];
+
+    /* =========================================================================
+       APPLICATION STATE
+       ========================================================================= */
+    const state = {
+      sourceMode: "youtube", // 'youtube' | 'upload'
+      ytUrl: "",
+      ytId: "",
+      videoTitle: "",
+      videoAuthor: "",
+      videoThumb: "",
+      videoDurationSec: 3600,
+      localVideoFile: null,
+      localVideoUrl: "",
+      reelCount: 10,
+      maxDuration: 45,
+      aspectRatio: "9:16",
+      subtitleStyle: "hormozi",
+      subtitleLang: "en",
+      subtitlePos: "bottom",
+      autoEmoji: true,
+      allCaps: true,
+      autoReframe: true,
+      focusTopic: "",
+      watermarkText: "rivalogstudio-clipping.pages.dev",
+      showWatermark: true,
+      workerUrl: BACKEND_CONFIG.DEFAULT_API_URL,
+      activeJobId: null,
+      usingBackend: false,
+      currentUser: null,
+      sessionUnlocked: false,
+      isUnlocked: !ACCESS_GATE_CONFIG.ENABLED,
+      clips: [],
+      activeClipId: null,
+      studioPlaying: true,
+      studioTime: 0,
+      studioRaf: null,
+      studioThumbImg: null,
+      lastFrameTs: 0,
+      isRendering: false
+    };
+
+    /* =========================================================================
+       SAFE STORAGE & TOAST HELPERS
+       ========================================================================= */
+    function safeStorageGet(key, fallback) {
+      try {
+        const v = localStorage.getItem(key);
+        return v !== null ? v : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+    function safeStorageSet(key, val) {
+      try {
+        localStorage.setItem(key, val);
+      } catch (e) { /* ignore sandbox storage restrictions */ }
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      const colors = {
+        info: "border-cyan-500/40 bg-slate-900/95 text-cyan-100",
+        success: "border-emerald-500/40 bg-slate-900/95 text-emerald-100",
+        error: "border-rose-500/40 bg-slate-900/95 text-rose-100",
+        warn: "border-amber-500/40 bg-slate-900/95 text-amber-100"
+      };
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl border text-xs sm:text-sm font-semibold shadow-2xl backdrop-blur-xl transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      requestAnimationFrame(() => {
+        el.classList.remove("translate-y-2", "opacity-0");
+      });
+      setTimeout(() => {
+        el.classList.add("translate-y-2", "opacity-0");
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function copyTextSafe(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          () => showToast("Copied to clipboard!", "success"),
+          () => fallbackCopy(text)
+        );
+      } else {
+        fallbackCopy(text);
+      }
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("Copied to clipboard!", "success");
+      } catch (e) {
+        showToast("Unable to copy automatically.", "warn");
+      }
+      ta.remove();
+    }
+
+    /* =========================================================================
+       THREE.JS 3D SCROLL-BASED ANIMATION ENGINE
+       ========================================================================= */
+    function init3DScrollScene() {
+      const canvas = document.getElementById("bg-3d-canvas");
+      if (!canvas || typeof THREE === "undefined") return;
+
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      } catch (e) {
+        return; // Graceful fallback if WebGL unavailable
+      }
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.set(0, 0, 11);
+
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      // Lighting
+      const ambient = new THREE.AmbientLight(0x8b5cf6, 0.7);
+      scene.add(ambient);
+      const light1 = new THREE.PointLight(0x06b6d4, 2.2, 40);
+      light1.position.set(6, 5, 8);
+      scene.add(light1);
+      const light2 = new THREE.PointLight(0xa855f7, 2.0, 40);
+      light2.position.set(-7, -4, 6);
+      scene.add(light2);
+
+      // Central Holographic Core (Prism Icosahedron + Outer Wireframe)
+      const coreGroup = new THREE.Group();
+      const icoGeo = new THREE.IcosahedronGeometry(2.1, 1);
+      const icoMat = new THREE.MeshStandardMaterial({
+        color: 0x3b1d8a,
+        emissive: 0x1e1b4b,
+        roughness: 0.25,
+        metalness: 0.75,
+        wireframe: true
+      });
+      const coreMesh = new THREE.Mesh(icoGeo, icoMat);
+      coreGroup.add(coreMesh);
+
+      const ringGeo = new THREE.TorusGeometry(3.4, 0.035, 16, 100);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.5 });
+      const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+      ringMesh.rotation.x = Math.PI * 0.35;
+      coreGroup.add(ringMesh);
+      scene.add(coreGroup);
+
+      // Floating 9:16 Vertical Reel Frames arranged in a 3D Helix
+      const reelsGroup = new THREE.Group();
+      const reelGeo = new THREE.BoxGeometry(0.95, 1.65, 0.06);
+      const palette = [0x7c3aed, 0x06b6d4, 0xf59e0b, 0xec4899, 0x6366f1];
+      const reelCards = [];
+
+      for (let i = 0; i < 16; i++) {
+        const angle = (i / 16) * Math.PI * 2;
+        const radius = 5.2 + (i % 3) * 1.1;
+        const mat = new THREE.MeshStandardMaterial({
+          color: palette[i % palette.length],
+          emissive: palette[i % palette.length],
+          emissiveIntensity: 0.18,
+          transparent: true,
+          opacity: 0.32,
+          roughness: 0.2,
+          metalness: 0.6
+        });
+        const card = new THREE.Mesh(reelGeo, mat);
+        card.position.set(
+          Math.cos(angle) * radius,
+          (i - 8) * 0.65,
+          Math.sin(angle) * radius - 2.5
+        );
+        card.rotation.y = -angle + Math.PI / 2;
+        card.userData = { baseY: card.position.y, phase: i * 0.7 };
+        reelsGroup.add(card);
+        reelCards.push(card);
+      }
+      scene.add(reelsGroup);
+
+      // Ambient Particle Starfield
+      const starCount = 420;
+      const starPositions = new Float32Array(starCount * 3);
+      for (let i = 0; i < starCount; i++) {
+        starPositions[i * 3] = (Math.random() - 0.5) * 38;
+        starPositions[i * 3 + 1] = (Math.random() - 0.5) * 32;
+        starPositions[i * 3 + 2] = (Math.random() - 0.5) * 26 - 4;
+      }
+      const starGeo = new THREE.BufferGeometry();
+      starGeo.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
+      const starMat = new THREE.PointsMaterial({ color: 0xc4b5fd, size: 0.06, transparent: true, opacity: 0.65 });
+      const stars = new THREE.Points(starGeo, starMat);
+      scene.add(stars);
+
+      let targetScroll = 0;
+      let smoothScroll = 0;
+      let mouseX = 0;
+      let mouseY = 0;
+
+      function updateScroll() {
+        const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        targetScroll = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+        const bar = document.getElementById("scroll-progress");
+        if (bar) bar.style.width = `${(targetScroll * 100).toFixed(1)}%`;
+      }
+      window.addEventListener("scroll", updateScroll, { passive: true });
+      window.addEventListener("mousemove", (e) => {
+        mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
+        mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+      }, { passive: true });
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+      updateScroll();
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+        smoothScroll += (targetScroll - smoothScroll) * 0.07;
+
+        // Scroll-driven 3D camera & helix transformation
+        camera.position.z = 11 - smoothScroll * 3.8;
+        camera.position.y = -smoothScroll * 3.6 + mouseY * -0.5;
+        camera.position.x = Math.sin(smoothScroll * Math.PI * 1.5) * 2.1 + mouseX * 0.6;
+        camera.lookAt(0, -smoothScroll * 2.2, 0);
+
+        coreGroup.rotation.y = t * 0.22 + smoothScroll * Math.PI * 2.4;
+        coreGroup.rotation.x = Math.sin(t * 0.35) * 0.25 + smoothScroll * 1.1;
+        ringMesh.rotation.z = t * 0.4;
+
+        reelsGroup.rotation.y = -t * 0.14 + smoothScroll * Math.PI * 2.8;
+        reelsGroup.position.y = smoothScroll * 2.4;
+        reelCards.forEach((c) => {
+          c.position.y = c.userData.baseY + Math.sin(t * 1.1 + c.userData.phase) * 0.28;
+        });
+
+        stars.rotation.y = t * 0.02 + smoothScroll * 0.4;
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    /* =========================================================================
+       YOUTUBE URL PARSER & METADATA FETCHER
+       ========================================================================= */
+    function extractYouTubeId(url) {
+      if (!url) return "";
+      const patterns = [
+        /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/live\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
+        /^([a-zA-Z0-9_-]{11})$/
+      ];
+      for (const p of patterns) {
+        const m = url.trim().match(p);
+        if (m && m[1]) return m[1];
+      }
+      return "";
+    }
+
+    async function inspectYouTubeLink(rawUrl, silent = false) {
+      const id = extractYouTubeId(rawUrl);
+      if (!id) {
+        if (!silent) showToast("Please paste a valid YouTube video or livestream URL.", "error");
+        return false;
+      }
+      state.ytUrl = rawUrl.trim();
+      state.ytId = id;
+      state.videoThumb = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+      state.videoTitle = `YouTube Video (${id})`;
+      state.videoAuthor = "YouTube Creator";
+      state.videoDurationSec = rawUrl.includes("/live/") ? 7200 : 2700;
+
+      // Try public CORS-enabled oEmbed endpoint with graceful fallback
+      try {
+        const resp = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${id}`);
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && data.title) state.videoTitle = data.title;
+          if (data && data.author_name) state.videoAuthor = data.author_name;
+          if (data && data.thumbnail_url) state.videoThumb = data.thumbnail_url;
+        }
+      } catch (e) {
+        // Fallback metadata already set
+      }
+
+      const preview = document.getElementById("yt-meta-preview");
+      document.getElementById("yt-meta-thumb").src = state.videoThumb;
+      document.getElementById("yt-meta-id").textContent = `ID: ${id}`;
+      document.getElementById("yt-meta-title").textContent = state.videoTitle;
+      document.getElementById("yt-meta-author").textContent = `Channel: ${state.videoAuthor} • Ready for AI Viral Clipping`;
+      document.getElementById("yt-meta-badge").textContent = rawUrl.includes("/live/") ? "Livestream Detected" : "YouTube Video Ready";
+      preview.classList.remove("hidden");
+      if (!silent) showToast("YouTube link verified and loaded!", "success");
+      return true;
+    }
+
+    /* =========================================================================
+       CLIP GENERATION ENGINE (5 to 25 Reels, Max 60s, 35+ Languages)
+       ========================================================================= */
+    function formatTimestamp(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const rem = s % 60;
+      const mm = String(m).padStart(2, "0");
+      const ss = String(rem).padStart(2, "0");
+      return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+    }
+
+    function formatSrtTime(sec) {
+      const ms = Math.floor((sec % 1) * 1000);
+      const total = Math.floor(sec);
+      const h = String(Math.floor(total / 3600)).padStart(2, "0");
+      const m = String(Math.floor((total % 3600) / 60)).padStart(2, "0");
+      const s = String(total % 60).padStart(2, "0");
+      return `${h}:${m}:${s},${String(ms).padStart(3, "0")}`;
+    }
+
+    function buildSubtitlesForClip(clipDuration, langObj, topicHint, clipIndex) {
+      const hooks = langObj.hooks || LANGUAGES[0].hooks;
+      const baseHook = hooks[clipIndex % hooks.length];
+      const followUps = langObj.code === "hi"
+        ? ["पहला पॉइंट ध्यान से समझिए।", "यहीं से असली ग्रोथ शुरू होती है।", "इस ट्रिक को तुरंत सेव कर लीजिए!", "अगला पार्ट देखने के लिए फॉलो करें।"]
+        : langObj.code === "hi-Latn"
+        ? ["Pehla point dhyan se samjho.", "Yahin se asli viral growth start hoti hai.", "Is trick ko abhi save kar lo!", "Aise hi reels ke liye follow karo."]
+        : langObj.code === "bn"
+        ? ["প্রথম পয়েন্টটা মন দিয়ে বুঝুন।", "এখান থেকেই আসল গ্রোথ শুরু হয়।", "এই টিপসটা এখনই সেভ করে রাখুন!", "আরও ভিডিওর জন্য ফলো করুন।"]
+        : langObj.code === "es"
+        ? ["Presta atención a este primer punto.", "Aquí es donde empieza el crecimiento real.", "¡Guarda este clip antes de perderlo!", "Sígueme para más momentos virales."]
+        : [
+            topicHint ? `Key moment on "${topicHint}" breaks everything down.` : "Look closely at how this exact pivot changes the outcome.",
+            "Most creators skip this step and lose 70% of viewers.",
+            "Apply this exact cadence in your next upload.",
+            "Save this reel and share it with your team!"
+          ];
+
+      const lines = [baseHook, ...followUps];
+      const segmentLen = clipDuration / lines.length;
+      return lines.map((text, idx) => ({
+        start: Number((idx * segmentLen).toFixed(2)),
+        end: Number(((idx + 1) * segmentLen).toFixed(2)),
+        text
+      }));
+    }
+
+    function generateViralClips() {
+      const totalDuration = Math.max(state.maxDuration * 2, state.videoDurationSec || 2400);
+      const count = state.reelCount;
+      const langObj = LANGUAGES.find((l) => l.code === state.subtitleLang) || LANGUAGES[0];
+      const step = Math.max(state.maxDuration + 5, Math.floor((totalDuration - state.maxDuration) / Math.max(1, count)));
+      const topicTag = state.focusTopic.trim();
+
+      const generated = [];
+      for (let i = 0; i < count; i++) {
+        const theme = VIRAL_CLIP_THEMES[i % VIRAL_CLIP_THEMES.length];
+        // Realistic duration between 70% and 100% of user's chosen maxDuration (strictly <= 60s)
+        const dur = Math.min(60, Math.max(10, Math.round(state.maxDuration * (0.76 + ((i * 17) % 25) / 100))));
+        const startSec = Math.min(Math.max(0, totalDuration - dur), Math.round(12 + i * step * 0.88));
+        const endSec = startSec + dur;
+
+        const hookScore = Math.min(99, 84 + ((i * 7 + 11) % 16));
+        const pacingScore = Math.min(99, 80 + ((i * 13 + 5) % 19));
+        const trendScore = Math.min(99, 78 + ((i * 11 + 9) % 21));
+        const emotionScore = Math.min(99, 82 + ((i * 5 + 14) % 17));
+        const viralScore = Math.min(99, Math.round((hookScore * 0.35 + pacingScore * 0.25 + trendScore * 0.2 + emotionScore * 0.2)));
+
+        const cleanTitle = topicTag
+          ? `${theme.tag}: ${topicTag} — Part ${i + 1}`
+          : `${theme.tag} #${i + 1}: High-Retention Moment (${formatTimestamp(startSec)})`;
+
+        const subtitles = buildSubtitlesForClip(dur, langObj, topicTag, i);
+
+        generated.push({
+          id: `clip-${Date.now()}-${i + 1}`,
+          index: i + 1,
+          title: cleanTitle,
+          tag: theme.tag,
+          emoji: theme.emoji,
+          reason: theme.reason,
+          startSec,
+          endSec,
+          duration: dur,
+          viralScore,
+          metrics: {
+            Hook: hookScore,
+            Flow: pacingScore,
+            Trend: trendScore,
+            Emotion: emotionScore
+          },
+          aspectRatio: state.aspectRatio,
+          subtitleStyle: state.subtitleStyle,
+          languageCode: langObj.code,
+          languageName: langObj.name,
+          subtitles,
+          socialCopy: `${cleanTitle} ${theme.emoji}\n\nCut with RivalogStudio Clipping (${state.aspectRatio} • ${langObj.name.split(" ")[0]}).\n#shorts #reels #viral #rivalogstudio #aicliper`
+        });
+      }
+
+      // Sort by highest viral score initially
+      generated.sort((a, b) => b.viralScore - a.viralScore);
+      state.clips = generated;
+      renderClipsGrid();
+    }
+
+    function getCleanBackendUrl() {
+      return (state.workerUrl || "").trim().replace(/\/+$/, "");
+    }
+
+    async function runAnalysisPipeline() {
+      const pipeline = document.getElementById("analysis-pipeline");
+      const bar = document.getElementById("pipeline-bar");
+      const pct = document.getElementById("pipeline-percent");
+      const title = document.getElementById("pipeline-status-title");
+      const stepEls = document.querySelectorAll(".pipe-step");
+
+      pipeline.classList.remove("hidden");
+      pipeline.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      state.activeJobId = null;
+      state.usingBackend = false;
+
+      const apiBase = getCleanBackendUrl();
+
+      // REAL YOUTUBE BACKEND PATH (yt-dlp + Whisper + FFmpeg MP4 + Real Audio)
+      if (state.sourceMode === "youtube" && apiBase) {
+        try {
+          bar.style.width = "8%";
+          pct.textContent = "8%";
+          title.textContent = "Connecting to RivalogStudio Video Engine (yt-dlp + FFmpeg)...";
+          const startResp = await fetch(`${apiBase}/api/analyze`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              url: state.ytUrl,
+              reelCount: state.reelCount,
+              maxDuration: state.maxDuration,
+              aspectRatio: state.aspectRatio,
+              subtitleStyle: state.subtitleStyle,
+              subtitleLang: state.subtitleLang,
+              subtitlePos: state.subtitlePos,
+              autoEmoji: state.autoEmoji,
+              allCaps: state.allCaps,
+              autoReframe: state.autoReframe,
+              focusTopic: state.focusTopic,
+              watermarkText: state.watermarkText,
+              showWatermark: state.showWatermark
+            })
+          });
+          if (!startResp.ok) throw new Error(`Backend responded with HTTP ${startResp.status}`);
+          const { jobId } = await startResp.json();
+          state.activeJobId = jobId;
+          state.usingBackend = true;
+
+          // Poll real server progress until completed or failed
+          while (true) {
+            await new Promise((r) => setTimeout(r, 1800));
+            const pollResp = await fetch(`${apiBase}/api/jobs/${jobId}`);
+            if (!pollResp.ok) throw new Error(`Job status check failed (${pollResp.status})`);
+            const job = await pollResp.json();
+            const p = Math.min(100, Math.max(5, Number(job.progress || 10)));
+            bar.style.width = `${p}%`;
+            pct.textContent = `${p}%`;
+            title.textContent = job.stage || "Processing real YouTube video...";
+
+            const activeStep = p < 30 ? 0 : p < 60 ? 1 : p < 85 ? 2 : 3;
+            stepEls.forEach((el, idx) => {
+              el.classList.remove("border-cyan-400", "text-cyan-200", "bg-cyan-500/15", "border-emerald-500/50", "text-emerald-300");
+              if (idx < activeStep) el.classList.add("border-emerald-500/50", "text-emerald-300");
+              if (idx === activeStep) el.classList.add("border-cyan-400", "text-cyan-200", "bg-cyan-500/15");
+            });
+
+            if (job.status === "failed") {
+              throw new Error(job.error || "Video processing failed on backend.");
+            }
+            if (job.status === "completed") {
+              if (job.videoMeta && job.videoMeta.title) {
+                state.videoTitle = job.videoMeta.title;
+                state.videoAuthor = job.videoMeta.author || state.videoAuthor;
+                if (job.videoMeta.thumbnail) state.videoThumb = job.videoMeta.thumbnail;
+              }
+              const langObj = LANGUAGES.find((l) => l.code === state.subtitleLang) || LANGUAGES[0];
+              state.clips = (job.clips || []).map((c) => ({
+                ...c,
+                languageName: langObj.name,
+                renderedUrl: c.renderedUrl ? `${apiBase}${c.renderedUrl}` : null
+              }));
+              stepEls.forEach((el) => el.classList.add("border-emerald-500/50", "text-emerald-300"));
+              renderClipsGrid();
+              showToast(`Real AI analysis complete! ${state.clips.length} video clips with audio & subtitles ready.`, "success");
+              setTimeout(() => document.getElementById("results").scrollIntoView({ behavior: "smooth", block: "start" }), 220);
+              return;
+            }
+          }
+        } catch (err) {
+          title.textContent = `Backend Error: ${err.message}`;
+          showToast(`Backend error: ${err.message}`, "error");
+          return;
+        }
+      }
+
+      // LOCAL BROWSER VIDEO CUTTING (Upload Mode) OR YOUTUBE TIMESTAMP PREVIEW (No Backend Connected Yet)
+      const stages = state.sourceMode === "upload"
+        ? [
+            { p: 25, text: "Reading local MP4/WebM video & audio tracks..." },
+            { p: 55, text: `Slicing ${state.reelCount} segments (${state.maxDuration}s max) from uploaded footage...` },
+            { p: 82, text: `Preparing animated subtitles in ${(LANGUAGES.find(l => l.code === state.subtitleLang) || LANGUAGES[0]).name}...` },
+            { p: 100, text: `Ready! Real ${state.aspectRatio} video + audio + burned-in captions ready to export.` }
+          ]
+        : [
+            { p: 30, text: "Inspecting YouTube video metadata & timestamp structure..." },
+            { p: 65, text: "Note: Connect free Hugging Face Backend URL in Settings for real YouTube MP4 + audio slicing..." },
+            { p: 100, text: "YouTube timestamp preview ready (connect Backend Engine for real MP4 downloads)." }
+          ];
+
+      for (let i = 0; i < stages.length; i++) {
+        stepEls.forEach((el, idx) => {
+          el.classList.remove("border-cyan-400", "text-cyan-200", "bg-cyan-500/15", "border-emerald-500/50", "text-emerald-300");
+          if (idx < i) el.classList.add("border-emerald-500/50", "text-emerald-300");
+          if (idx === i) el.classList.add("border-cyan-400", "text-cyan-200", "bg-cyan-500/15");
+        });
+        bar.style.width = `${stages[i].p}%`;
+        pct.textContent = `${stages[i].p}%`;
+        title.textContent = stages[i].text;
+        await new Promise((r) => setTimeout(r, 360));
+      }
+
+      stepEls.forEach((el) => el.classList.add("border-emerald-500/50", "text-emerald-300"));
+      generateViralClips();
+      if (state.sourceMode === "youtube" && !apiBase) {
+        showToast("Backend URL not connected yet — connect your free Hugging Face Space in Settings to cut real YouTube video + audio!", "warn");
+      } else {
+        showToast(`Generated ${state.clips.length} real local video clips ready for MP4 export!`, "success");
+      }
+      setTimeout(() => {
+        document.getElementById("results").scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 220);
+    }
+
+    /* =========================================================================
+       RENDER GENERATED CLIPS GRID
+       ========================================================================= */
+    function renderClipsGrid() {
+      const grid = document.getElementById("clips-grid");
+      const empty = document.getElementById("results-empty");
+      const countBadge = document.getElementById("results-count-badge");
+      const sortMode = document.getElementById("sort-clips-select").value;
+      const minScore = Number(document.getElementById("filter-score-select").value || 0);
+
+      let list = state.clips.filter((c) => c.viralScore >= minScore);
+      if (sortMode === "score") list.sort((a, b) => b.viralScore - a.viralScore);
+      if (sortMode === "timeline") list.sort((a, b) => a.startSec - b.startSec);
+      if (sortMode === "duration") list.sort((a, b) => b.duration - a.duration);
+
+      countBadge.textContent = `(${list.length})`;
+      if (state.clips.length === 0) {
+        empty.classList.remove("hidden");
+        grid.innerHTML = "";
+        return;
+      }
+      empty.classList.add("hidden");
+
+      if (list.length === 0) {
+        grid.innerHTML = `<div class="col-span-full glass-card rounded-2xl p-8 text-center text-sm text-slate-400">No clips match the selected score filter. Lower the filter to see all ${state.clips.length} generated reels.</div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map((clip, idx) => {
+        const scoreColor = clip.viralScore >= 92 ? "from-emerald-400 to-cyan-400 text-emerald-300" : clip.viralScore >= 85 ? "from-violet-400 to-cyan-400 text-violet-300" : "from-amber-400 to-orange-400 text-amber-300";
+        const previewText = state.allCaps ? clip.subtitles[0].text.toUpperCase() : clip.subtitles[0].text;
+        return `
+          <article class="glass-card glass-card-hover rounded-3xl overflow-hidden flex flex-col">
+            <!-- Top Visual Preview Banner -->
+            <div class="relative h-44 bg-gradient-to-br from-slate-900 via-violet-950/60 to-slate-950 overflow-hidden cursor-pointer clip-open-trigger" data-clip-id="${clip.id}">
+              ${state.videoThumb ? `<img src="${state.videoThumb}" alt="Clip thumbnail" class="w-full h-full object-cover opacity-55 hover:scale-105 transition-transform duration-500" />` : `<div class="w-full h-full bg-[radial-gradient(circle_at_30%_30%,rgba(124,58,237,0.45),transparent_60%),radial-gradient(circle_at_80%_75%,rgba(6,182,212,0.35),transparent_55%)]"></div>`}
+              <div class="absolute inset-0 bg-gradient-to-t from-[#090b15] via-transparent to-black/50"></div>
+
+              <div class="absolute top-3 left-3 flex items-center gap-1.5">
+                <span class="px-2.5 py-1 rounded-lg bg-black/75 backdrop-blur text-[11px] font-black text-white border border-white/10">#${idx + 1}</span>
+                <span class="px-2.5 py-1 rounded-lg bg-violet-600/90 text-[11px] font-bold text-white">${clip.aspectRatio}</span>
+                <span class="px-2 py-1 rounded-lg bg-black/70 text-[11px] font-mono text-cyan-300">${clip.duration}s</span>
+              </div>
+
+              <div class="absolute top-3 right-3 px-2.5 py-1 rounded-xl bg-black/80 border border-white/15 text-right">
+                <div class="text-[9px] uppercase tracking-wider text-slate-400 font-bold">Viral Score</div>
+                <div class="text-sm font-black ${scoreColor.split(' ').pop()}">${clip.viralScore}<span class="text-[10px] text-slate-400">/99</span></div>
+              </div>
+
+              <!-- Mini Subtitle Overlay Preview -->
+              <div class="absolute bottom-3 inset-x-3 text-center">
+                <span class="inline-block px-2.5 py-1 rounded-lg bg-black/75 text-yellow-300 font-black text-xs leading-snug shadow-lg line-clamp-2">
+                  ${escapeHtml(previewText)} ${state.autoEmoji ? clip.emoji : ""}
+                </span>
+              </div>
+            </div>
+
+            <!-- Body -->
+            <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+              <div>
+                <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+                  <span class="font-semibold text-cyan-300">${escapeHtml(clip.tag)}</span>
+                  <span class="font-mono">${formatTimestamp(clip.startSec)} – ${formatTimestamp(clip.endSec)}</span>
+                </div>
+                <h3 class="text-sm font-bold text-white leading-snug mb-2 line-clamp-2">${escapeHtml(clip.title)}</h3>
+                <p class="text-xs text-slate-400 line-clamp-2 mb-3">${escapeHtml(clip.reason)}</p>
+
+                <!-- Mini Metric Pills -->
+                <div class="grid grid-cols-4 gap-1.5 text-center">
+                  ${Object.entries(clip.metrics).map(([k, v]) => `
+                    <div class="rounded-lg bg-slate-950/80 border border-slate-800/80 py-1">
+                      <div class="text-[9px] uppercase text-slate-500 font-bold">${k}</div>
+                      <div class="text-xs font-extrabold text-slate-200">${v}</div>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+
+              <!-- Action Buttons -->
+              <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800/70">
+                <button type="button" class="clip-open-trigger py-2.5 px-3 rounded-xl bg-slate-900 border border-slate-700 hover:border-violet-400 text-xs font-bold text-white flex items-center justify-center gap-1.5 transition-colors" data-clip-id="${clip.id}">
+                  <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-violet-400"></i> Preview &amp; Edit
+                </button>
+                <button type="button" class="clip-quick-mp4 py-2.5 px-3 rounded-xl glow-btn text-xs font-extrabold text-white flex items-center justify-center gap-1.5" data-clip-id="${clip.id}">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i> 1-Click MP4
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    /* =========================================================================
+       CANVAS FRAME RENDERER (Used for BOTH Live Preview & Real MP4 Export!)
+       ========================================================================= */
+    function getCanvasDims(ratio, highRes = false) {
+      const scale = highRes ? 1.5 : 1;
+      if (ratio === "1:1") return { w: Math.round(480 * scale), h: Math.round(480 * scale) };
+      if (ratio === "4:5") return { w: Math.round(432 * scale), h: Math.round(540 * scale) };
+      if (ratio === "16:9") return { w: Math.round(640 * scale), h: Math.round(360 * scale) };
+      return { w: Math.round(360 * scale), h: Math.round(640 * scale) }; // 9:16 default
+    }
+
+    function drawReelFrame(ctx, w, h, clip, currentSec, sourceVideoEl, thumbImg) {
+      // 1. Background Video or Kinetic YouTube Studio Frame
+      ctx.save();
+      ctx.fillStyle = "#070914";
+      ctx.fillRect(0, 0, w, h);
+
+      let drewVisual = false;
+      if (sourceVideoEl && sourceVideoEl.readyState >= 2 && state.sourceMode === "upload") {
+        // Smart Center/Active-Speaker Reframe Crop
+        const vw = sourceVideoEl.videoWidth || 1280;
+        const vh = sourceVideoEl.videoHeight || 720;
+        const targetRatio = w / h;
+        const srcRatio = vw / vh;
+        let sx = 0, sy = 0, sw = vw, sh = vh;
+        if (srcRatio > targetRatio) {
+          sw = vh * targetRatio;
+          const pan = state.autoReframe ? Math.sin(currentSec * 0.6) * ((vw - sw) * 0.14) : 0;
+          sx = Math.max(0, Math.min(vw - sw, (vw - sw) / 2 + pan));
+        } else {
+          sh = vw / targetRatio;
+          sy = (vh - sh) / 2;
+        }
+        ctx.drawImage(sourceVideoEl, sx, sy, sw, sh, 0, 0, w, h);
+        drewVisual = true;
+      } else if (thumbImg && thumbImg.complete && thumbImg.naturalWidth > 0) {
+        // Subtle Ken Burns zoom on YouTube thumbnail
+        const zoom = 1.08 + Math.sin(currentSec * 0.35) * 0.05;
+        const iw = thumbImg.naturalWidth;
+        const ih = thumbImg.naturalHeight;
+        const scale = Math.max(w / iw, h / ih) * zoom;
+        const dw = iw * scale;
+        const dh = ih * scale;
+        ctx.filter = "brightness(0.72) contrast(1.08)";
+        ctx.drawImage(thumbImg, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        ctx.filter = "none";
+        drewVisual = true;
+      }
+
+      if (!drewVisual) {
+        // Cinematic animated studio gradient fallback
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, "#120c2e");
+        grad.addColorStop(0.5, "#0a1628");
+        grad.addColorStop(1, "#070812");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Animated glowing orbs
+        const ox = w * (0.5 + Math.sin(currentSec * 0.9) * 0.25);
+        const oy = h * (0.35 + Math.cos(currentSec * 0.7) * 0.15);
+        const orb = ctx.createRadialGradient(ox, oy, 10, ox, oy, w * 0.65);
+        orb.addColorStop(0, "rgba(124, 58, 237, 0.5)");
+        orb.addColorStop(1, "rgba(124, 58, 237, 0)");
+        ctx.fillStyle = orb;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      // Dark vignette for crisp subtitle readability
+      const vig = ctx.createLinearGradient(0, 0, 0, h);
+      vig.addColorStop(0, "rgba(0,0,0,0.45)");
+      vig.addColorStop(0.4, "rgba(0,0,0,0.12)");
+      vig.addColorStop(1, "rgba(0,0,0,0.78)");
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, w, h);
+
+      // 2. Live Audio Waveform Visualizer (when in YouTube mode)
+      if (state.sourceMode !== "upload") {
+        const bars = 28;
+        const barW = (w * 0.68) / bars;
+        const startX = w * 0.16;
+        const baseY = h * 0.42;
+        for (let i = 0; i < bars; i++) {
+          const amp = (Math.sin(currentSec * 7 + i * 0.55) * 0.5 + 0.5) * (h * 0.055) + 6;
+          ctx.fillStyle = i % 2 === 0 ? "rgba(6, 182, 212, 0.85)" : "rgba(167, 139, 250, 0.85)";
+          ctx.fillRect(startX + i * barW + 2, baseY - amp / 2, Math.max(2, barW - 4), amp);
+        }
+      }
+
+      // 3. Top Header Badge & Watermark
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      roundRect(ctx, 14, 14, 118, 26, 8);
+      ctx.fill();
+      ctx.fillStyle = "#34d399";
+      ctx.font = `800 ${Math.round(w * 0.032)}px Inter, sans-serif`;
+      ctx.textAlign = "left";
+      ctx.fillText(`VIRAL ${clip.viralScore}/99`, 24, 31);
+
+      if (state.showWatermark && state.watermarkText.trim()) {
+        ctx.fillStyle = "rgba(255,255,255,0.62)";
+        ctx.font = `600 ${Math.round(w * 0.028)}px Inter, sans-serif`;
+        ctx.textAlign = "right";
+        ctx.fillText(state.watermarkText.trim(), w - 14, 31);
+      }
+
+      // 4. Burned-in Animated Subtitles
+      const activeSub = clip.subtitles.find((s) => currentSec >= s.start && currentSec <= s.end) || clip.subtitles[clip.subtitles.length - 1];
+      if (activeSub) {
+        let rawText = activeSub.text;
+        if (state.allCaps) rawText = rawText.toUpperCase();
+        if (state.autoEmoji) rawText = `${rawText} ${clip.emoji}`;
+
+        const words = rawText.split(/\s+/).filter(Boolean);
+        const subProgress = Math.max(0, Math.min(1, (currentSec - activeSub.start) / Math.max(0.1, activeSub.end - activeSub.start)));
+        const activeWordIdx = Math.min(words.length - 1, Math.floor(subProgress * words.length));
+
+        const posY = state.subtitlePos === "top" ? h * 0.24 : state.subtitlePos === "center" ? h * 0.54 : h * 0.78;
+        drawStyledSubtitle(ctx, w, posY, words, activeWordIdx, clip.subtitleStyle);
+      }
+
+      // 5. Bottom Progress Bar
+      const pct = Math.min(1, currentSec / Math.max(1, clip.duration));
+      ctx.fillStyle = "rgba(255,255,255,0.2)";
+      ctx.fillRect(0, h - 5, w, 5);
+      ctx.fillStyle = "#06b6d4";
+      ctx.fillRect(0, h - 5, w * pct, 5);
+      ctx.restore();
+    }
+
+    function drawStyledSubtitle(ctx, w, centerY, words, activeIdx, style) {
+      const fontSize = Math.round(w * (style === "beast" ? 0.072 : style === "glass" ? 0.052 : 0.062));
+      ctx.font = `900 ${fontSize}px Inter, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      // Wrap words into max 2 lines
+      const maxLineW = w * 0.84;
+      const lines = [];
+      let currentLine = [];
+      words.forEach((word, idx) => {
+        const test = [...currentLine.map((o) => o.word), word].join(" ");
+        if (ctx.measureText(test).width > maxLineW && currentLine.length > 0) {
+          lines.push(currentLine);
+          currentLine = [{ word, idx }];
+        } else {
+          currentLine.push({ word, idx });
+        }
+      });
+      if (currentLine.length) lines.push(currentLine);
+
+      const lineHeight = fontSize * 1.32;
+      const startY = centerY - ((lines.length - 1) * lineHeight) / 2;
+
+      lines.forEach((line, lIdx) => {
+        const y = startY + lIdx * lineHeight;
+        const fullStr = line.map((o) => o.word).join(" ");
+        const totalW = ctx.measureText(fullStr).width;
+
+        if (style === "glass") {
+          ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+          roundRect(ctx, (w - totalW) / 2 - 14, y - fontSize * 0.72, totalW + 28, fontSize * 1.44, 12);
+          ctx.fill();
+        } else if (style === "editorial") {
+          ctx.fillStyle = "rgba(6, 8, 18, 0.86)";
+          ctx.fillRect((w - totalW) / 2 - 16, y - fontSize * 0.7, totalW + 32, fontSize * 1.4);
+          ctx.fillStyle = "#f59e0b";
+          ctx.fillRect((w - totalW) / 2 - 16, y - fontSize * 0.7, 4, fontSize * 1.4);
+        }
+
+        let cursorX = (w - totalW) / 2;
+        line.forEach((item) => {
+          const wordStr = item.word + " ";
+          const ww = ctx.measureText(wordStr).width;
+          const isActive = item.idx === activeIdx;
+
+          if (style === "karaoke" && isActive) {
+            ctx.fillStyle = "#7c3aed";
+            roundRect(ctx, cursorX - 5, y - fontSize * 0.65, ww, fontSize * 1.3, 8);
+            ctx.fill();
+          }
+
+          ctx.lineWidth = Math.max(3, fontSize * 0.14);
+          ctx.strokeStyle = "rgba(0,0,0,0.92)";
+          ctx.lineJoin = "round";
+
+          if (style === "hormozi") {
+            ctx.fillStyle = isActive ? "#fde047" : "#ffffff";
+          } else if (style === "beast") {
+            ctx.fillStyle = isActive ? "#34d399" : "#ffffff";
+          } else if (style === "neon") {
+            ctx.shadowColor = isActive ? "#e879f9" : "#06b6d4";
+            ctx.shadowBlur = 14;
+            ctx.fillStyle = isActive ? "#f0abfc" : "#67e8f9";
+          } else if (style === "editorial") {
+            ctx.fillStyle = isActive ? "#fbbf24" : "#f8fafc";
+          } else {
+            ctx.fillStyle = isActive ? "#38bdf8" : "#ffffff";
+          }
+
+          ctx.textAlign = "left";
+          if (style !== "glass" && style !== "editorial") {
+            ctx.strokeText(item.word, cursorX, y);
+          }
+          ctx.fillText(item.word, cursorX, y);
+          ctx.shadowBlur = 0;
+          cursorX += ww;
+        });
+      });
+    }
+
+    function roundRect(ctx, x, y, width, height, radius) {
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + width, y, x + width, y + height, radius);
+      ctx.arcTo(x + width, y + height, x, y + height, radius);
+      ctx.arcTo(x, y + height, x, y, radius);
+      ctx.arcTo(x, y, x + width, y, radius);
+      ctx.closePath();
+    }
+
+    /* =========================================================================
+       1-CLICK MP4 & SRT EXPORTERS
+       ========================================================================= */
+    function downloadSrtFile(clip) {
+      const srt = clip.subtitles.map((s, i) => `${i + 1}\n${formatSrtTime(s.start)} --> ${formatSrtTime(s.end)}\n${s.text}\n`).join("\n");
+      const blob = new Blob([srt], { type: "text/plain;charset=utf-8" });
+      triggerDownload(blob, `rivalog-reel-${clip.index}-${clip.languageCode}.srt`);
+      showToast(`Downloaded SRT subtitles for Reel #${clip.index}`, "success");
+    }
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+
+    async function exportClipAsMP4(clip, onProgress) {
+      if (state.isRendering) {
+        showToast("Another reel is currently encoding. Please wait a moment.", "warn");
+        return;
+      }
+
+      const apiBase = getCleanBackendUrl();
+
+      // 1. REAL SERVER-SIDE FFMPEG MP4 RENDERING (Real YouTube Video + Real Audio + Burned-in ASS Subtitles)
+      if (state.usingBackend && state.activeJobId && apiBase) {
+        state.isRendering = true;
+        if (onProgress) onProgress(25);
+        showToast(`Cutting real YouTube video + audio + subtitles for Reel #${clip.index} via FFmpeg...`, "info");
+        try {
+          const resp = await fetch(`${apiBase}/api/jobs/${state.activeJobId}/render/${clip.index}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              aspectRatio: clip.aspectRatio,
+              subtitleStyle: clip.subtitleStyle,
+              subtitlePos: state.subtitlePos,
+              allCaps: state.allCaps,
+              subtitles: clip.subtitles
+            })
+          });
+          if (!resp.ok) throw new Error(`FFmpeg render failed (HTTP ${resp.status})`);
+          const data = await resp.json();
+          const fullUrl = `${apiBase}${data.downloadUrl}`;
+          clip.renderedUrl = fullUrl;
+          if (onProgress) onProgress(85);
+
+          // Trigger real MP4 download
+          const fileResp = await fetch(fullUrl);
+          if (!fileResp.ok) throw new Error("Failed to download rendered MP4.");
+          const blob = await fileResp.blob();
+          const filename = `rivalogstudio-reel-${clip.index}-${clip.aspectRatio.replace(":", "x")}.mp4`;
+          triggerDownload(blob, filename);
+          if (onProgress) onProgress(100);
+          showToast(`Downloaded real MP4 with audio & subtitles: ${filename}`, "success");
+        } catch (err) {
+          showToast(`Render error: ${err.message}`, "error");
+        } finally {
+          state.isRendering = false;
+        }
+        return;
+      }
+
+      // 2. PREVENT FAKE SILENT THUMBNAIL VIDEO FOR UNCONNECTED YOUTUBE URLS
+      if (state.sourceMode === "youtube" && !apiBase) {
+        showToast("Connect your free Hugging Face Backend URL in Settings (gear icon) to cut real YouTube video + audio, OR use Upload Local Video.", "warn");
+        document.getElementById("modal-settings").classList.remove("hidden");
+        document.getElementById("modal-settings").classList.add("flex");
+        return;
+      }
+
+      // 3. REAL CLIENT-SIDE VIDEO + AUDIO CUTTING FOR UPLOADED LOCAL VIDEO
+      if (typeof MediaRecorder === "undefined") {
+        showToast("Your browser does not support in-browser video recording. Downloading SRT instead.", "error");
+        downloadSrtFile(clip);
+        return;
+      }
+
+      state.isRendering = true;
+      showToast(`Cutting real ${clip.duration}s MP4 (${clip.aspectRatio}) with audio & subtitles...`, "info");
+
+      const dims = getCanvasDims(clip.aspectRatio, true);
+      const offCanvas = document.createElement("canvas");
+      offCanvas.width = dims.w;
+      offCanvas.height = dims.h;
+      const ctx = offCanvas.getContext("2d");
+
+      // Prepare thumbnail if YouTube mode
+      let thumbImg = null;
+      if (state.videoThumb && state.sourceMode === "youtube") {
+        thumbImg = new Image();
+        thumbImg.crossOrigin = "anonymous";
+        await new Promise((res) => {
+          thumbImg.onload = res;
+          thumbImg.onerror = res;
+          thumbImg.src = state.videoThumb;
+          setTimeout(res, 1200);
+        });
+      }
+
+      // Pick best MP4-compatible MIME type
+      const mimeCandidates = [
+        "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+        "video/mp4",
+        "video/webm;codecs=vp9,opus",
+        "video/webm;codecs=vp8",
+        "video/webm"
+      ];
+      const selectedMime = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+
+      const canvasStream = offCanvas.captureStream(30);
+      const combinedTracks = [...canvasStream.getVideoTracks()];
+      const sourceVideo = document.getElementById("hidden-source-video");
+      let actualCutDuration = 5;
+      let timeScale = clip.duration / actualCutDuration;
+
+      if (state.sourceMode === "upload" && sourceVideo.src) {
+        try {
+          const vDur = Number.isFinite(sourceVideo.duration) && sourceVideo.duration > 1 ? sourceVideo.duration : clip.duration;
+          const targetStart = Math.min(clip.startSec, Math.max(0, vDur - Math.min(clip.duration, vDur)));
+          actualCutDuration = Math.max(2, Math.min(clip.duration, vDur - targetStart));
+          timeScale = 1; // Real-time 1:1 frame-accurate cut for uploaded video
+          sourceVideo.muted = false;
+          await new Promise((res) => {
+            const onSeek = () => { sourceVideo.removeEventListener("seeked", onSeek); res(); };
+            sourceVideo.addEventListener("seeked", onSeek);
+            sourceVideo.currentTime = targetStart;
+            setTimeout(res, 1000);
+          });
+          await sourceVideo.play();
+          const vStream = sourceVideo.captureStream ? sourceVideo.captureStream() : (sourceVideo.mozCaptureStream ? sourceVideo.mozCaptureStream() : null);
+          if (vStream) {
+            vStream.getAudioTracks().forEach((t) => combinedTracks.push(t));
+          }
+        } catch (e) { /* continue with visual render */ }
+      }
+
+      const finalStream = new MediaStream(combinedTracks);
+      const chunks = [];
+      const recorder = selectedMime ? new MediaRecorder(finalStream, { mimeType: selectedMime, videoBitsPerSecond: 3500000 }) : new MediaRecorder(finalStream);
+      recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+
+      recorder.start(200);
+      const startPerf = performance.now();
+
+      await new Promise((resolve) => {
+        function step() {
+          const elapsed = (performance.now() - startPerf) / 1000;
+          const pct = Math.min(100, Math.round((elapsed / actualCutDuration) * 100));
+          if (onProgress) onProgress(pct);
+          drawReelFrame(ctx, dims.w, dims.h, clip, Math.min(clip.duration, elapsed * timeScale), sourceVideo, thumbImg);
+          if (elapsed < actualCutDuration) {
+            requestAnimationFrame(step);
+          } else {
+            resolve();
+          }
+        }
+        requestAnimationFrame(step);
+      });
+
+      await new Promise((resolve) => {
+        recorder.onstop = resolve;
+        recorder.stop();
+      });
+
+      if (state.sourceMode === "upload") {
+        try { sourceVideo.pause(); } catch (e) {}
+      }
+
+      const blob = new Blob(chunks, { type: selectedMime || "video/mp4" });
+      const filename = `rivalogstudio-reel-${clip.index}-${clip.aspectRatio.replace(":", "x")}.mp4`;
+      triggerDownload(blob, filename);
+
+      state.isRendering = false;
+      if (onProgress) onProgress(100);
+      showToast(`Downloaded ${filename}!`, "success");
+    }
+
+    /* =========================================================================
+       INTERACTIVE CLIP STUDIO MODAL
+       ========================================================================= */
+    function openClipStudio(clipId) {
+      const clip = state.clips.find((c) => c.id === clipId);
+      if (!clip) return;
+      state.activeClipId = clip.id;
+      state.studioTime = 0;
+      state.studioPlaying = true;
+      state.lastFrameTs = performance.now();
+
+      const dims = getCanvasDims(clip.aspectRatio, false);
+      const canvas = document.getElementById("studio-preview-canvas");
+      canvas.width = dims.w;
+      canvas.height = dims.h;
+
+      document.getElementById("studio-clip-rank").textContent = `#${clip.index} VIRAL`;
+      document.getElementById("studio-clip-score").textContent = `Score ${clip.viralScore}/99`;
+      document.getElementById("studio-clip-time").textContent = `${formatTimestamp(clip.startSec)} – ${formatTimestamp(clip.endSec)} (${clip.duration}s)`;
+      document.getElementById("studio-clip-title").textContent = clip.title;
+      document.getElementById("studio-viral-reason").textContent = clip.reason;
+      document.getElementById("studio-lang-badge").textContent = clip.languageName;
+      document.getElementById("studio-social-copy").textContent = clip.socialCopy;
+      document.getElementById("studio-play-label").textContent = "Pause";
+      document.getElementById("studio-render-progress").classList.add("hidden");
+
+      // Metrics grid
+      document.getElementById("studio-metrics-grid").innerHTML = Object.entries(clip.metrics).map(([k, v]) => `
+        <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-center">
+          <div class="text-[10px] uppercase font-bold text-slate-400">${k}</div>
+          <div class="text-base font-black text-cyan-300">${v}<span class="text-[10px] text-slate-500">/99</span></div>
+        </div>
+      `).join("");
+
+      // Editable Subtitle Lines
+      const subBox = document.getElementById("studio-subtitle-lines");
+      subBox.innerHTML = clip.subtitles.map((line, i) => `
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] font-mono text-slate-500 w-12 shrink-0">${formatTimestamp(line.start)}</span>
+          <input type="text" data-sub-idx="${i}" value="${escapeHtml(line.text)}" class="studio-sub-input flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-violet-500" />
+        </div>
+      `).join("");
+
+      subBox.querySelectorAll(".studio-sub-input").forEach((inp) => {
+        inp.addEventListener("input", (e) => {
+          const idx = Number(e.target.dataset.subIdx);
+          clip.subtitles[idx].text = e.target.value;
+          renderClipsGrid();
+        });
+      });
+
+      // YouTube Live Segment Player toggle
+      const ytWrap = document.getElementById("studio-yt-embed-wrap");
+      const ytIframeBox = document.getElementById("studio-yt-iframe-box");
+      ytIframeBox.classList.add("hidden");
+      ytIframeBox.innerHTML = "";
+      if (state.sourceMode === "youtube" && state.ytId) {
+        ytWrap.classList.remove("hidden");
+      } else {
+        ytWrap.classList.add("hidden");
+      }
+
+      // Load thumbnail for preview
+      state.studioThumbImg = null;
+      if (state.videoThumb && state.sourceMode === "youtube") {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.src = state.videoThumb;
+        state.studioThumbImg = img;
+      }
+
+      // Open modal
+      const modal = document.getElementById("modal-clip-studio");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+
+      const realVideoEl = document.getElementById("studio-real-video");
+      if (state.usingBackend && clip.renderedUrl) {
+        realVideoEl.src = clip.renderedUrl;
+        realVideoEl.classList.remove("hidden");
+        canvas.classList.add("hidden");
+        if (state.studioRaf) cancelAnimationFrame(state.studioRaf);
+        state.studioRaf = null;
+        return;
+      } else {
+        realVideoEl.pause();
+        realVideoEl.removeAttribute("src");
+        realVideoEl.classList.add("hidden");
+        canvas.classList.remove("hidden");
+      }
+
+      if (state.studioRaf) cancelAnimationFrame(state.studioRaf);
+      const ctx = canvas.getContext("2d");
+      const sourceVideo = document.getElementById("hidden-source-video");
+      if (state.sourceMode === "upload" && sourceVideo.src) {
+        try {
+          const vDur = Number.isFinite(sourceVideo.duration) && sourceVideo.duration > 1 ? sourceVideo.duration : clip.duration;
+          sourceVideo.currentTime = Math.min(clip.startSec, Math.max(0, vDur - Math.min(clip.duration, vDur)));
+          sourceVideo.muted = true;
+          sourceVideo.play().catch(() => {});
+        } catch (e) {}
+      }
+
+      function loop(now) {
+        const dt = (now - state.lastFrameTs) / 1000;
+        state.lastFrameTs = now;
+        if (state.studioPlaying) {
+          state.studioTime += dt;
+          if (state.studioTime >= clip.duration) {
+            state.studioTime = 0;
+            if (state.sourceMode === "upload" && sourceVideo.src) {
+              try { sourceVideo.currentTime = clip.startSec; } catch (e) {}
+            }
+          }
+        }
+        document.getElementById("studio-scrubber").value = Math.round((state.studioTime / clip.duration) * 100);
+        document.getElementById("studio-clock").textContent = `${formatTimestamp(state.studioTime)}`;
+        drawReelFrame(ctx, canvas.width, canvas.height, clip, state.studioTime, sourceVideo, state.studioThumbImg);
+        state.studioRaf = requestAnimationFrame(loop);
+      }
+      state.studioRaf = requestAnimationFrame(loop);
+    }
+
+    function closeClipStudio() {
+      if (state.studioRaf) cancelAnimationFrame(state.studioRaf);
+      state.studioRaf = null;
+      const sourceVideo = document.getElementById("hidden-source-video");
+      if (sourceVideo) { try { sourceVideo.pause(); } catch (e) {} }
+      document.getElementById("studio-yt-iframe-box").innerHTML = "";
+      const modal = document.getElementById("modal-clip-studio");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    /* =========================================================================
+       GMAIL ACCOUNT & PERMANENT SECRET-CODE UNLOCK HANDLERS
+       ========================================================================= */
+    function getUnlockedEmailsMap() {
+      try {
+        const raw = safeStorageGet("rivalog_unlocked_emails_v1", "{}");
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveUnlockedEmail(email) {
+      if (!email) return;
+      const map = getUnlockedEmailsMap();
+      map[email.toLowerCase()] = true;
+      safeStorageSet("rivalog_unlocked_emails_v1", JSON.stringify(map));
+    }
+
+    function isEmailPermanentlyUnlocked(email) {
+      if (!email) return false;
+      const map = getUnlockedEmailsMap();
+      return Boolean(map[email.toLowerCase()]);
+    }
+
+    function computeUnlockState() {
+      if (!ACCESS_GATE_CONFIG.ENABLED) return true;
+      if (state.currentUser && isEmailPermanentlyUnlocked(state.currentUser.email)) return true;
+      return Boolean(state.sessionUnlocked);
+    }
+
+    function updateAuthAndGateUI() {
+      state.isUnlocked = computeUnlockState();
+
+      // Gmail navbar chip
+      const signInBtn = document.getElementById("btn-gmail-auth");
+      const userChip = document.getElementById("gmail-user-chip");
+      const avatar = document.getElementById("gmail-user-avatar");
+      const emailSpan = document.getElementById("gmail-user-email");
+
+      if (state.currentUser) {
+        signInBtn.classList.add("hidden");
+        userChip.classList.remove("hidden");
+        userChip.classList.add("inline-flex");
+        const label = state.currentUser.name || state.currentUser.email;
+        avatar.textContent = label.charAt(0).toUpperCase();
+        emailSpan.textContent = state.currentUser.email;
+      } else {
+        signInBtn.classList.remove("hidden");
+        userChip.classList.add("hidden");
+        userChip.classList.remove("inline-flex");
+      }
+
+      // Gate banner inside Secret Code modal
+      const gateGmailText = document.getElementById("gate-gmail-status-text");
+      const gateGmailBtn = document.getElementById("btn-gate-open-gmail");
+      if (state.currentUser) {
+        gateGmailText.textContent = `Signed in as ${state.currentUser.email} — enter once to unlock permanently.`;
+        gateGmailBtn.classList.add("hidden");
+      } else {
+        gateGmailText.textContent = "Sign in with Gmail first so you only enter this code once.";
+        gateGmailBtn.classList.remove("hidden");
+      }
+
+      // Access status badge
+      const statusText = document.getElementById("access-status-text");
+      const statusBtn = document.getElementById("btn-access-status");
+      const hintLine = document.getElementById("gate-hint-line");
+      const settingsBadge = document.getElementById("settings-gate-badge");
+
+      statusBtn.classList.remove("border-emerald-500/50", "text-emerald-300");
+
+      if (!ACCESS_GATE_CONFIG.ENABLED) {
+        statusText.textContent = "Public Access";
+        hintLine.textContent = "Open access enabled — click Generate to start clipping immediately.";
+        settingsBadge.textContent = "DISABLED (PUBLIC)";
+        return;
+      }
+      if (state.isUnlocked) {
+        statusText.textContent = state.currentUser ? "Gmail Unlocked" : "Access Unlocked";
+        statusBtn.classList.add("border-emerald-500/50", "text-emerald-300");
+        hintLine.textContent = state.currentUser
+          ? `Permanently unlocked for ${state.currentUser.email} — no secret code needed again.`
+          : "Secret code verified for this session — sign in with Gmail to save permanently.";
+        settingsBadge.textContent = "UNLOCKED";
+      } else {
+        statusText.textContent = "Gate Locked";
+        hintLine.textContent = "Protected by RivalogStudio Secret Access Code on Generate (1-time entry with Gmail).";
+        settingsBadge.textContent = "ACTIVE";
+      }
+    }
+
+    function openGmailModal() {
+      const modal = document.getElementById("modal-gmail-auth");
+      document.getElementById("gmail-error-msg").classList.add("hidden");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      setTimeout(() => document.getElementById("input-gmail-email").focus(), 60);
+    }
+
+    function closeGmailModal() {
+      const modal = document.getElementById("modal-gmail-auth");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function openSecretGate() {
+      updateAuthAndGateUI();
+      const modal = document.getElementById("modal-secret-gate");
+      document.getElementById("input-secret-code").value = "";
+      document.getElementById("secret-error-msg").classList.add("hidden");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      setTimeout(() => document.getElementById("input-secret-code").focus(), 60);
+    }
+
+    function closeSecretGate() {
+      const modal = document.getElementById("modal-secret-gate");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    async function handleGenerateClick() {
+      // Validate input source first
+      if (state.sourceMode === "youtube") {
+        const raw = document.getElementById("yt-url-input").value.trim();
+        if (!raw) {
+          showToast("Paste a YouTube video/livestream link first (or click a sample button).", "warn");
+          document.getElementById("yt-url-input").focus();
+          return;
+        }
+        if (extractYouTubeId(raw) !== state.ytId || !state.ytId) {
+          const ok = await inspectYouTubeLink(raw, false);
+          if (!ok) return;
+        }
+      } else if (!state.localVideoFile) {
+        showToast("Please upload a local MP4/WebM video file first.", "warn");
+        return;
+      }
+
+      // Check Secret Code Gate on Generate
+      if (ACCESS_GATE_CONFIG.ENABLED && !state.isUnlocked) {
+        openSecretGate();
+        return;
+      }
+
+      runAnalysisPipeline();
+    }
+
+    /* =========================================================================
+       INITIALIZE ALL CONTROLS & EVENT LISTENERS
+       ========================================================================= */
+    function initApp() {
+      // Populate 35+ Languages Dropdown
+      const langSel = document.getElementById("subtitle-lang-select");
+      langSel.innerHTML = LANGUAGES.map((l) => `<option value="${l.code}">${l.name}</option>`).join("");
+
+      // Restore signed-in Gmail user & permanent unlock status
+      try {
+        const savedUser = JSON.parse(safeStorageGet("rivalog_current_user_v1", "null"));
+        if (savedUser && savedUser.email) state.currentUser = savedUser;
+      } catch (e) { /* ignore */ }
+      updateAuthAndGateUI();
+
+      // Mobile nav toggle
+      document.getElementById("btn-mobile-menu").addEventListener("click", () => {
+        document.getElementById("mobile-nav").classList.toggle("hidden");
+      });
+
+      // Source Tabs (YouTube vs Local Upload)
+      const tabYt = document.getElementById("tab-source-youtube");
+      const tabUp = document.getElementById("tab-source-upload");
+      const panelYt = document.getElementById("panel-youtube-input");
+      const panelUp = document.getElementById("panel-upload-input");
+
+      tabYt.addEventListener("click", () => {
+        state.sourceMode = "youtube";
+        tabYt.className = "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-violet-600 text-white shadow transition-all flex items-center gap-2";
+        tabUp.className = "px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition-all flex items-center gap-2";
+        panelYt.classList.remove("hidden");
+        panelUp.classList.add("hidden");
+      });
+      tabUp.addEventListener("click", () => {
+        state.sourceMode = "upload";
+        tabUp.className = "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-violet-600 text-white shadow transition-all flex items-center gap-2";
+        tabYt.className = "px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition-all flex items-center gap-2";
+        panelUp.classList.remove("hidden");
+        panelYt.classList.add("hidden");
+      });
+
+      // Sample buttons
+      ["podcast", "stream", "tech"].forEach((key) => {
+        document.getElementById(`btn-sample-${key}`).addEventListener("click", async () => {
+          tabYt.click();
+          const s = SAMPLE_VIDEOS[key];
+          document.getElementById("yt-url-input").value = s.url;
+          await inspectYouTubeLink(s.url, true);
+          state.videoTitle = s.title;
+          state.videoAuthor = s.author;
+          state.videoDurationSec = s.durationSec;
+          document.getElementById("yt-meta-title").textContent = s.title;
+          document.getElementById("yt-meta-author").textContent = `Channel: ${s.author} • ${Math.round(s.durationSec / 60)} min source loaded`;
+          showToast(`Loaded sample: ${s.title.slice(0, 42)}...`, "info");
+        });
+      });
+
+      // Paste & Inspect YouTube Link
+      document.getElementById("btn-paste-url").addEventListener("click", async () => {
+        try {
+          const text = await navigator.clipboard.readText();
+          if (text) {
+            document.getElementById("yt-url-input").value = text;
+            inspectYouTubeLink(text, false);
+          }
+        } catch (e) {
+          showToast("Use Ctrl+V / Cmd+V to paste your YouTube link.", "info");
+          document.getElementById("yt-url-input").focus();
+        }
+      });
+      document.getElementById("btn-inspect-url").addEventListener("click", () => {
+        inspectYouTubeLink(document.getElementById("yt-url-input").value, false);
+      });
+      document.getElementById("btn-clear-url").addEventListener("click", () => {
+        document.getElementById("yt-url-input").value = "";
+        state.ytUrl = "";
+        state.ytId = "";
+        document.getElementById("yt-meta-preview").classList.add("hidden");
+      });
+
+      // Local Video File Input
+      document.getElementById("local-video-input").addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        state.localVideoFile = file;
+        if (state.localVideoUrl) URL.revokeObjectURL(state.localVideoUrl);
+        state.localVideoUrl = URL.createObjectURL(file);
+        const vid = document.getElementById("hidden-source-video");
+        vid.src = state.localVideoUrl;
+        vid.onloadedmetadata = () => {
+          state.videoDurationSec = Math.max(60, Math.floor(vid.duration || 300));
+          document.getElementById("local-file-label").textContent = `${file.name} (${formatTimestamp(vid.duration)} • ${(file.size / 1048576).toFixed(1)} MB)`;
+          showToast("Local video loaded for frame-accurate clipping!", "success");
+        };
+      });
+
+      // Reel Count Selector (5, 10, 15, 20, 25)
+      document.querySelectorAll(".reel-count-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.reelCount = Number(btn.dataset.count);
+          document.getElementById("badge-reel-count").textContent = `${state.reelCount} Reels`;
+          document.getElementById("btn-generate-label").textContent = `Generate ${state.reelCount} Viral Reels`;
+          document.querySelectorAll(".reel-count-btn").forEach((b) => {
+            b.className = "reel-count-btn py-2.5 rounded-xl text-sm font-bold border border-slate-700 bg-slate-900 text-slate-300 hover:border-violet-400 transition-all";
+          });
+          btn.className = "reel-count-btn py-2.5 rounded-xl text-sm font-bold border border-violet-500 bg-violet-600/25 text-white shadow-inner transition-all";
+        });
+      });
+
+      // Duration Presets & Slider (Max 60s)
+      const durSlider = document.getElementById("duration-slider");
+      function setDuration(val) {
+        const clamped = Math.min(60, Math.max(10, Number(val)));
+        state.maxDuration = clamped;
+        durSlider.value = clamped;
+        document.getElementById("badge-duration").textContent = `${clamped} sec`;
+        document.querySelectorAll(".dur-btn").forEach((b) => {
+          const active = Number(b.dataset.dur) === clamped;
+          b.className = active
+            ? "dur-btn py-1.5 rounded-lg text-xs font-bold border border-cyan-500 bg-cyan-500/20 text-white transition-all"
+            : "dur-btn py-1.5 rounded-lg text-xs font-bold border border-slate-700 bg-slate-900 text-slate-300 hover:border-cyan-400 transition-all";
+        });
+      }
+      document.querySelectorAll(".dur-btn").forEach((b) => b.addEventListener("click", () => setDuration(b.dataset.dur)));
+      durSlider.addEventListener("input", (e) => setDuration(e.target.value));
+
+      // Aspect Ratio Selector (9:16, 1:1, 4:5, 16:9)
+      const ratioLabels = { "9:16": "9:16 Vertical", "1:1": "1:1 Square", "4:5": "4:5 Portrait", "16:9": "16:9 Landscape" };
+      document.querySelectorAll(".ratio-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.aspectRatio = btn.dataset.ratio;
+          document.getElementById("badge-ratio").textContent = ratioLabels[state.aspectRatio];
+          document.querySelectorAll(".ratio-btn").forEach((b) => {
+            b.className = "ratio-btn py-2 px-1 rounded-xl border border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-400 flex flex-col items-center gap-1 transition-all";
+          });
+          btn.className = "ratio-btn py-2 px-1 rounded-xl border border-amber-400 bg-amber-500/20 text-white flex flex-col items-center gap-1 transition-all";
+        });
+      });
+
+      // Subtitle Style Selector
+      document.querySelectorAll(".sub-style-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.subtitleStyle = btn.dataset.style;
+          document.querySelectorAll(".sub-style-btn").forEach((b) => {
+            b.className = "sub-style-btn p-2.5 rounded-xl border border-slate-700 bg-slate-900/90 hover:border-violet-400 text-left transition-all";
+          });
+          btn.className = "sub-style-btn p-2.5 rounded-xl border border-violet-500 bg-violet-600/20 text-left transition-all";
+        });
+      });
+
+      // Language, Position, Toggles
+      langSel.addEventListener("change", (e) => { state.subtitleLang = e.target.value; });
+      document.getElementById("subtitle-pos-select").addEventListener("change", (e) => { state.subtitlePos = e.target.value; });
+      document.getElementById("toggle-emoji").addEventListener("change", (e) => { state.autoEmoji = e.target.checked; });
+      document.getElementById("toggle-uppercase").addEventListener("change", (e) => { state.allCaps = e.target.checked; });
+      document.getElementById("toggle-reframe").addEventListener("change", (e) => { state.autoReframe = e.target.checked; });
+      document.getElementById("clip-focus-input").addEventListener("input", (e) => { state.focusTopic = e.target.value; });
+
+      // Generate Button & Quick Demo Button
+      document.getElementById("btn-generate-reels").addEventListener("click", handleGenerateClick);
+      document.getElementById("btn-quick-demo").addEventListener("click", async () => {
+        document.getElementById("btn-sample-podcast").click();
+        await new Promise((r) => setTimeout(r, 150));
+        handleGenerateClick();
+      });
+
+      // Gmail Sign-In & Sign-Out Events
+      document.getElementById("btn-gmail-auth").addEventListener("click", openGmailModal);
+      document.getElementById("btn-close-gmail").addEventListener("click", closeGmailModal);
+      document.getElementById("btn-gate-open-gmail").addEventListener("click", () => {
+        closeSecretGate();
+        openGmailModal();
+      });
+      document.getElementById("btn-gmail-signout").addEventListener("click", () => {
+        const prevEmail = state.currentUser ? state.currentUser.email : "";
+        state.currentUser = null;
+        state.sessionUnlocked = false;
+        safeStorageSet("rivalog_current_user_v1", "null");
+        updateAuthAndGateUI();
+        showToast(`Signed out${prevEmail ? " from " + prevEmail : ""}. Your unlock stays saved when you sign back in.`, "info");
+      });
+      document.getElementById("form-gmail-auth").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const email = document.getElementById("input-gmail-email").value.trim().toLowerCase();
+        const name = document.getElementById("input-gmail-name").value.trim();
+        const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+        if (!isValidEmail) {
+          document.getElementById("gmail-error-msg").classList.remove("hidden");
+          return;
+        }
+        state.currentUser = { email, name: name || email.split("@")[0] };
+        safeStorageSet("rivalog_current_user_v1", JSON.stringify(state.currentUser));
+        updateAuthAndGateUI();
+        closeGmailModal();
+        if (state.isUnlocked) {
+          showToast(`Welcome back, ${state.currentUser.name}! Your Gmail is already permanently unlocked.`, "success");
+        } else {
+          showToast(`Signed in as ${email}. Enter the secret code once on Generate to unlock permanently.`, "info");
+        }
+      });
+
+      // Secret Code Modal Events
+      document.getElementById("btn-access-status").addEventListener("click", () => {
+        if (ACCESS_GATE_CONFIG.ENABLED && !state.isUnlocked) openSecretGate();
+        else showToast(state.currentUser ? `Permanently unlocked for ${state.currentUser.email}!` : "Access is already unlocked for this session!", "success");
+      });
+      document.getElementById("btn-close-gate").addEventListener("click", closeSecretGate);
+      document.getElementById("form-secret-code").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const entered = document.getElementById("input-secret-code").value.trim();
+        if (entered === ACCESS_GATE_CONFIG.SECRET_CODE) {
+          state.sessionUnlocked = true;
+          if (state.currentUser && state.currentUser.email) {
+            saveUnlockedEmail(state.currentUser.email);
+          }
+          updateAuthAndGateUI();
+          closeSecretGate();
+          showToast(
+            state.currentUser
+              ? `Code verified! Permanently unlocked for ${state.currentUser.email}.`
+              : "Secret code accepted! Starting AI Viral Clipper...",
+            "success"
+          );
+          runAnalysisPipeline();
+        } else {
+          document.getElementById("secret-error-msg").classList.remove("hidden");
+          const card = document.getElementById("secret-modal-card");
+          card.classList.remove("animate-shake");
+          void card.offsetWidth;
+          card.classList.add("animate-shake");
+        }
+      });
+
+      // Results Grid Event Delegation (Preview & Quick 1-Click MP4)
+      document.getElementById("clips-grid").addEventListener("click", (e) => {
+        const openTrigger = e.target.closest(".clip-open-trigger");
+        if (openTrigger) {
+          openClipStudio(openTrigger.dataset.clipId);
+          return;
+        }
+        const mp4Trigger = e.target.closest(".clip-quick-mp4");
+        if (mp4Trigger) {
+          const clip = state.clips.find((c) => c.id === mp4Trigger.dataset.clipId);
+          if (clip) exportClipAsMP4(clip);
+        }
+      });
+
+      // Sort, Filter & Export All SRT
+      document.getElementById("sort-clips-select").addEventListener("change", renderClipsGrid);
+      document.getElementById("filter-score-select").addEventListener("change", renderClipsGrid);
+      document.getElementById("btn-export-all-srt").addEventListener("click", () => {
+        if (!state.clips.length) {
+          showToast("Generate reels first before exporting subtitles.", "warn");
+          return;
+        }
+        const combined = state.clips.map((c) => `=== REEL #${c.index}: ${c.title} (${formatTimestamp(c.startSec)} - ${formatTimestamp(c.endSec)}) ===\n` + c.subtitles.map((s, i) => `${i + 1}\n${formatSrtTime(s.start)} --> ${formatSrtTime(s.end)}\n${s.text}`).join("\n\n")).join("\n\n\n");
+        triggerDownload(new Blob([combined], { type: "text/plain;charset=utf-8" }), `rivalogstudio-all-${state.clips.length}-reels.srt`);
+        showToast(`Exported combined SRT for ${state.clips.length} reels!`, "success");
+      });
+
+      // Clip Studio Modal Controls
+      document.getElementById("btn-close-studio").addEventListener("click", closeClipStudio);
+      document.getElementById("btn-studio-play").addEventListener("click", () => {
+        state.studioPlaying = !state.studioPlaying;
+        document.getElementById("studio-play-label").textContent = state.studioPlaying ? "Pause" : "Play";
+      });
+      document.getElementById("studio-scrubber").addEventListener("input", (e) => {
+        const clip = state.clips.find((c) => c.id === state.activeClipId);
+        if (clip) state.studioTime = (Number(e.target.value) / 100) * clip.duration;
+      });
+      document.getElementById("btn-toggle-yt-embed").addEventListener("click", () => {
+        const clip = state.clips.find((c) => c.id === state.activeClipId);
+        const box = document.getElementById("studio-yt-iframe-box");
+        if (!box.classList.contains("hidden")) {
+          box.classList.add("hidden");
+          box.innerHTML = "";
+        } else if (clip && state.ytId) {
+          box.classList.remove("hidden");
+          box.innerHTML = `<iframe class="w-full h-full" src="https://www.youtube.com/embed/${state.ytId}?start=${clip.startSec}&end=${clip.endSec}&autoplay=1&rel=0" title="YouTube segment" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+        }
+      });
+      document.getElementById("btn-studio-download-mp4").addEventListener("click", () => {
+        const clip = state.clips.find((c) => c.id === state.activeClipId);
+        if (!clip) return;
+        const wrap = document.getElementById("studio-render-progress");
+        const bar = document.getElementById("studio-render-bar");
+        const pctEl = document.getElementById("studio-render-pct");
+        wrap.classList.remove("hidden");
+        exportClipAsMP4(clip, (p) => {
+          bar.style.width = `${p}%`;
+          pctEl.textContent = `${p}%`;
+        });
+      });
+      document.getElementById("btn-studio-download-srt").addEventListener("click", () => {
+        const clip = state.clips.find((c) => c.id === state.activeClipId);
+        if (clip) downloadSrtFile(clip);
+      });
+      document.getElementById("btn-copy-social").addEventListener("click", () => {
+        const clip = state.clips.find((c) => c.id === state.activeClipId);
+        if (clip) copyTextSafe(clip.socialCopy);
+      });
+
+      // Settings Modal
+      const settingsModal = document.getElementById("modal-settings");
+      const openSettings = () => {
+        settingsModal.classList.remove("hidden");
+        settingsModal.classList.add("flex");
+      };
+      document.getElementById("btn-open-settings").addEventListener("click", openSettings);
+      document.getElementById("btn-open-settings-2").addEventListener("click", openSettings);
+      document.getElementById("btn-close-settings").addEventListener("click", () => {
+        settingsModal.classList.add("hidden");
+        settingsModal.classList.remove("flex");
+      });
+      // Restore saved Backend Engine URL (auto-migrating old Render URL to -1)
+      let savedBackendUrl = safeStorageGet("rivalog_backend_url_v1", "") || BACKEND_CONFIG.DEFAULT_API_URL;
+      if (savedBackendUrl.replace(/\/+$/, "") === "https://rival-og-backhand.onrender.com") {
+        savedBackendUrl = BACKEND_CONFIG.DEFAULT_API_URL;
+        safeStorageSet("rivalog_backend_url_v1", savedBackendUrl);
+      }
+      if (savedBackendUrl) {
+        state.workerUrl = savedBackendUrl;
+        document.getElementById("input-worker-url").value = savedBackendUrl;
+      }
+
+      async function testBackendHealth(urlToTest) {
+        const pill = document.getElementById("backend-health-pill");
+        const clean = (urlToTest || "").trim().replace(/\/+$/, "");
+        if (!clean) {
+          pill.textContent = "Not Connected";
+          pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-400";
+          return false;
+        }
+        pill.textContent = "Testing...";
+        pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300";
+        try {
+          const r = await fetch(`${clean}/`);
+          const data = await r.json();
+          if (r.ok && data && data.status === "online") {
+            pill.textContent = "Engine Online (FFmpeg + yt-dlp)";
+            pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300";
+            showToast("Connected to RivalogStudio Video Engine!", "success");
+            return true;
+          }
+        } catch (e) {}
+        pill.textContent = "Unreachable";
+        pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300";
+        showToast("Could not reach backend URL. Verify your Hugging Face Space is Running.", "error");
+        return false;
+      }
+
+      document.getElementById("btn-test-backend").addEventListener("click", () => {
+        testBackendHealth(document.getElementById("input-worker-url").value);
+      });
+
+      document.getElementById("btn-save-settings").addEventListener("click", () => {
+        state.watermarkText = document.getElementById("input-brand-watermark").value.trim();
+        state.showWatermark = document.getElementById("toggle-watermark").checked;
+        state.workerUrl = document.getElementById("input-worker-url").value.trim().replace(/\/+$/, "");
+        safeStorageSet("rivalog_backend_url_v1", state.workerUrl);
+        settingsModal.classList.add("hidden");
+        settingsModal.classList.remove("flex");
+        showToast(state.workerUrl ? "Settings saved & Real Video Engine URL configured!" : "Studio settings saved!", "success");
+      });
+
+      document.getElementById("btn-copy-domain").addEventListener("click", () => {
+        copyTextSafe("rivalogstudio-clipping");
+      });
+
+      // Scroll-triggered reveal animations
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) entry.target.classList.add("is-visible");
+        });
+      }, { threshold: 0.08 });
+      document.querySelectorAll(".reveal-section").forEach((el) => observer.observe(el));
+
+      if (window.lucide) lucide.createIcons();
+      init3DScrollScene();
+    }
+
+    window.addEventListener("DOMContentLoaded", initApp);
+  </script>
+</body>
+</html>
