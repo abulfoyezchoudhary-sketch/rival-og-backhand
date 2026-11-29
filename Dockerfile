@@ -1,8 +1,9 @@
 FROM python:3.11-slim
 
-# Install FFmpeg + international fonts (Latin, Devanagari/Hindi, Bengali, Tamil, Arabic, CJK)
+# Install FFmpeg, Node.js (required by yt-dlp 2026 JS runtime), and international fonts
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
+    nodejs \
     fonts-dejavu-core \
     fonts-noto-core \
     fonts-noto-cjk \

@@ -493,22 +493,91 @@ def render_clip_ffmpeg(job_id: str, clip_index: int, overrides: Optional[RenderR
     return out_mp4
 
 
+def get_ytdlp_base_args() -> List[str]:
+    """Build resilient yt-dlp args with Node.js runtime, IPv4, and optional YOUTUBE_COOKIES."""
+    args = ["yt-dlp", "--no-playlist", "--force-ipv4", "--no-warnings"]
+    if shutil.which("node") or shutil.which("nodejs"):
+        args += ["--js-runtimes", "node"]
+
+    raw_cookies = os.environ.get("YOUTUBE_COOKIES", "").strip()
+    if raw_cookies:
+        cookie_file = Path("/tmp/yt_cookies.txt")
+        try:
+            # Support either raw Netscape cookies text or base64-encoded cookies
+            if "# Netscape" in raw_cookies or "\t" in raw_cookies:
+                cookie_file.write_text(raw_cookies, encoding="utf-8")
+            else:
+                import base64
+                cookie_file.write_bytes(base64.b64decode(raw_cookies))
+            args += ["--cookies", str(cookie_file)]
+        except Exception:
+            pass
+    return args
+
+
 def process_analyze_job(job_id: str, req: AnalyzeRequest) -> None:
     job = JOBS[job_id]
     job_dir = Path(job["dir"])
     try:
         cleanup_old_jobs()
-        job["progress"] = 12
-        job["stage"] = "Fetching YouTube video metadata & Most-Replayed heatmap..."
+        job["progress"] = 18
+        job["stage"] = "Downloading real YouTube video, audio & metadata (1 request)..."
 
-        meta_proc = run_cmd(["yt-dlp", "--dump-single-json", "--no-playlist", req.url], timeout=90)
-        if meta_proc.returncode != 0 or not meta_proc.stdout.strip():
-            raise RuntimeError(f"yt-dlp metadata failed: {meta_proc.stderr[:300]}")
+        source_path = job_dir / "source.mp4"
+        base_args = get_ytdlp_base_args()
 
-        meta = json.loads(meta_proc.stdout)
+        # Single-pass download + metadata JSON (avoids double requests that trigger YouTube 429)
+        client_strategies = [
+            ["--extractor-args", "youtube:player_client=tv,web"],
+            ["--extractor-args", "youtube:player_client=ios,mweb"],
+            [],
+        ]
+        last_err = ""
+        downloaded = False
+        for extra_client in client_strategies:
+            dl_cmd = (
+                base_args
+                + extra_client
+                + [
+                    "--write-info-json",
+                    "-f", "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best[ext=mp4]/best",
+                    "--merge-output-format", "mp4",
+                    "--write-auto-sub", "--write-sub",
+                    "--sub-format", "vtt",
+                    "--sub-langs", f"{req.subtitleLang},en,hi",
+                    "-o", str(job_dir / "source.%(ext)s"),
+                    req.url,
+                ]
+            )
+            dl_proc = run_cmd(dl_cmd, timeout=420)
+            vid_files = [p for p in job_dir.glob("source.*") if p.suffix.lower() in (".mp4", ".mkv", ".webm")]
+            if dl_proc.returncode == 0 and vid_files:
+                source_path = vid_files[0]
+                downloaded = True
+                break
+            last_err = (dl_proc.stderr or dl_proc.stdout or "Unknown yt-dlp error")[:360]
+
+        if not downloaded:
+            if "429" in last_err or "bot" in last_err.lower() or "403" in last_err:
+                raise RuntimeError(
+                    "YouTube rate-limited Render's shared cloud IP (HTTP 429/403). "
+                    "Add a YOUTUBE_COOKIES environment variable in Render (Settings -> Environment) "
+                    "or use Upload Local Video tab. Raw error: " + last_err
+                )
+            raise RuntimeError(f"Video download failed: {last_err}")
+
+        job["sourceVideo"] = str(source_path)
+
+        # Read metadata JSON written alongside video (zero extra YouTube requests!)
+        info_files = list(job_dir.glob("*.info.json"))
+        meta = json.loads(info_files[0].read_text(encoding="utf-8", errors="ignore")) if info_files else {}
         duration = float(meta.get("duration") or 0)
         if duration <= 0:
-            raise RuntimeError("Could not read video duration (active live streams must have DVR or be finished VODs).")
+            probe = run_cmd(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", str(source_path)], timeout=30)
+            try:
+                duration = float(probe.stdout.strip())
+            except Exception:
+                duration = 60.0
 
         job["videoMeta"] = {
             "title": meta.get("title", "YouTube Video"),
@@ -516,30 +585,6 @@ def process_analyze_job(job_id: str, req: AnalyzeRequest) -> None:
             "thumbnail": meta.get("thumbnail", ""),
             "durationSec": int(duration),
         }
-
-        job["progress"] = 35
-        job["stage"] = "Downloading real YouTube video, audio & timed captions..."
-        source_path = job_dir / "source.mp4"
-        dl_cmd = [
-            "yt-dlp",
-            "--no-playlist",
-            "-f", "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best[ext=mp4]/best",
-            "--merge-output-format", "mp4",
-            "--write-auto-sub", "--write-sub",
-            "--sub-format", "vtt",
-            "--sub-langs", f"{req.subtitleLang},en,hi",
-            "-o", str(job_dir / "source.%(ext)s"),
-            req.url,
-        ]
-        dl_proc = run_cmd(dl_cmd, timeout=420)
-        if dl_proc.returncode != 0 or not source_path.exists():
-            # Check if yt-dlp saved under another extension
-            mp4s = list(job_dir.glob("source.*"))
-            vid_files = [p for p in mp4s if p.suffix.lower() in (".mp4", ".mkv", ".webm")]
-            if not vid_files:
-                raise RuntimeError(f"Video download failed: {dl_proc.stderr[:300]}")
-            source_path = vid_files[0]
-        job["sourceVideo"] = str(source_path)
 
         job["progress"] = 58
         job["stage"] = "Analyzing real audio peaks & speech transcript..."
